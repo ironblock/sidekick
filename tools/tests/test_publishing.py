@@ -592,16 +592,29 @@ class UnservedAneTest(unittest.TestCase):
         b["grades"] = b["grades"][:1]
         self.assertEqual(model_card.runs_on(b, rows, "coreml", "coreml-gpu"), "Neural Engine F, GPU (default) A, CPU C")
 
-    def test_a_card_says_not_graded_and_links_why(self):
-        model = "deberta-v3-large-zeroshot-v2.0-c"
+    def regraded_card(self, model, keep_letter=False, keep_row=False):
+        """`model`'s card as if its build were regraded under D56: its ANE
+        letter replaced by a not-graded record (kept beside it with
+        `keep_letter`, as when the older report stays in runs.toml), and
+        models.json's ANE rows gone unless `keep_row`."""
         model_card.render(model)
-        saved = copy.deepcopy(model_card.INPUTS["ledger"])
+        saved = copy.deepcopy(model_card.INPUTS["ledger"]), copy.deepcopy(model_card.INPUTS["results"])
         try:
             b = next(b for b in model_card.INPUTS["ledger"]["builds"] if b["model"] == model)
+            letters = [g for g in b["grades"] if g["path"] == "coreml-ane"]
             self.ungraded(b)
-            card = model_card.render(model, build_ids=[b["id"]], ref="v9.9.9")[0]
+            if keep_letter:
+                b["grades"] += letters
+            if not keep_row:
+                results = model_card.INPUTS["results"]
+                results["rows"] = [r for r in results["rows"]
+                                   if not (r["model"] == model and r["path"] == "coreml-ane")]
+            return model_card.render(model, build_ids=[b["id"]], ref="v9.9.9")[0]
         finally:
-            model_card.INPUTS["ledger"] = saved
+            model_card.INPUTS["ledger"], model_card.INPUTS["results"] = saved
+
+    def test_a_card_says_not_graded_and_links_why(self):
+        card = self.regraded_card("deberta-v3-large-zeroshot-v2.0-c")
         self.assertIn("graded against the original model on every compute path it runs on but the Neural Engine, "
                       "where sidekick doesn't serve it.", card)
         self.assertIn("| Neural Engine not graded, GPU (default) A, CPU C |", card)
@@ -611,6 +624,22 @@ class UnservedAneTest(unittest.TestCase):
                       "ironblock/sidekick/blob/v9.9.9/docs/DECISIONS.md#"
                       "d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there)).", card)
         self.assertNotIn("**None**", card)
+        self.assertNotIn("Unconfirmed |", card.split("## Fidelity")[1].split("##")[0].replace(
+            "*Unconfirmed*", ""))
+
+    def test_a_letter_for_the_same_files_wins(self):
+        # The older report still in runs.toml: its letter stands, and the
+        # card doesn't also say the path isn't graded.
+        card = self.regraded_card("deberta-v3-large-zeroshot-v2.0-c", keep_letter=True, keep_row=True)
+        self.assertIn("| Neural Engine F, GPU (default) A, CPU C |", card)
+        self.assertIn("on every compute path it runs on.", card)
+        self.assertNotIn("not graded", card)
+        # Another build's row in models.json is a letter on the card too: the
+        # summary doesn't say the path is left out, though this build's own
+        # row says it isn't graded.
+        card = self.regraded_card("deberta-v3-large-zeroshot-v2.0-c", keep_row=True)
+        self.assertIn("on every compute path it runs on.", card)
+        self.assertIn("| Neural Engine not graded, GPU (default) A, CPU C |", card)
 
     def test_the_committed_cards_are_unchanged(self):
         # No committed build records a not-graded path yet: its ANE letter stands.
@@ -622,11 +651,21 @@ class UnservedAneTest(unittest.TestCase):
         import models_table
         models = {"m": {"served": "coreml-gpu"}}
         rec = {"not_graded": [{"path": "ane", "reason": self.WHY}]}
-        gpu, cpu = {"model": "m", "path": "coreml-gpu"}, {"model": "m", "path": "coreml-cpu"}
-        self.assertEqual(models_table.not_graded_note(rec, gpu, models),
-                         "Not graded on the Neural Engine, where sidekick doesn't serve it (D56)")
+        row = {"model": "m", "precision": "fp16", "chip": models_table.M1, "note": None}
+        gpu, cpu = {**row, "path": "coreml-gpu"}, {**row, "path": "coreml-cpu"}
+        note = "Not graded on the Neural Engine, where sidekick doesn't serve it (D56)"
+        self.assertEqual(models_table.not_graded_note(rec, gpu, models), note)
         self.assertIsNone(models_table.not_graded_note(rec, cpu, models), "only on the served path's row")
         self.assertIsNone(models_table.not_graded_note({}, gpu, models))
+        # attached once every row is known: not while an older report still
+        # gives the path a row, whose letter stands
+        rows = [gpu, cpu]
+        models_table.attach_not_graded(rows, [(gpu, rec)], models)
+        self.assertEqual(gpu["note"], note)
+        gpu["note"] = None
+        ane = {**row, "path": "coreml-ane"}
+        models_table.attach_not_graded(rows + [ane], [(gpu, rec)], models)
+        self.assertIsNone(gpu["note"])
 
     def test_a_hand_written_cell_may_say_not_graded_only_without_a_row(self):
         import models_table
@@ -638,6 +677,53 @@ class UnservedAneTest(unittest.TestCase):
         rows.append({**rows[0], "path": "coreml-ane", "grade": "F", "error": 0.03})
         self.assertEqual(models_table.check_hand_written(text, rows),
                          ["m ANE: the table says not graded, models.json F"])
+
+    def test_the_release_gate_counts_what_d56_leaves_out(self):
+        import argparse
+        import release_gate
+        model = "deberta-v3-large-zeroshot-v2.0-c"
+        with tempfile.TemporaryDirectory() as empty:
+            def plan(paths, override=False):
+                args = argparse.Namespace(models_dir=[empty], refs=[], models=[model], paths=paths,
+                                          grade_unserved_ane=override)
+                with redirect_stdout(io.StringIO()) as out:
+                    todo, dropped = release_gate.plan(args, "Apple M1 Max", {}, None)
+                return [t.path for t in todo], dropped, out.getvalue()
+
+            # models.json holds an ANE grade for it, from an earlier build
+            paths, dropped, out = plan(["all"])
+            self.assertNotIn("coreml-ane", paths)
+            self.assertIn("coreml-gpu", paths)
+            self.assertEqual(dropped, [(model, "coreml-ane", "fp16")])
+            self.assertIn("not run: served on coreml-gpu, not the Neural Engine (D56", out)
+            paths, dropped, _ = plan(["coreml-ane"], override=True)
+            self.assertEqual((paths, dropped), (["coreml-ane"], []))
+            self.assertEqual(plan(["default"])[:2], (["coreml-gpu"], []))
+
+    def test_the_release_gate_wont_baseline_an_unserved_ane(self):
+        import contextlib
+        import release_gate
+        old = sys.argv
+        sys.argv = ["release_gate.py", "--models-dir", ".", "--grade-unserved-ane", "--update-baseline"]
+        try:
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as err:
+                release_gate.main()
+        finally:
+            sys.argv = old
+        self.assertIn("--update-baseline can't be combined with --grade-unserved-ane", err.getvalue())
+
+    def test_models_toml_serves_what_the_manifests_serve(self):
+        import release_gate
+        models = release_gate.models_toml()
+        release_gate.check_served(models, list(models))     # the committed data agrees
+        self.assertEqual(release_gate.manifest_served("deberta-v3-large-zeroshot-v2.0-c"), "coreml-gpu")
+        self.assertEqual(release_gate.manifest_served("bge-small-en-v1.5"), "coreml-ane")
+        self.assertEqual(release_gate.manifest_served("minicpm5-2b"), "coreml-ane")
+        wrong = {**models, "bge-small-en-v1.5": {**models["bge-small-en-v1.5"], "served": "coreml-gpu"}}
+        with self.assertRaises(SystemExit) as caught:
+            release_gate.check_served(wrong, ["bge-small-en-v1.5"])
+        self.assertIn("bge-small-en-v1.5: models.toml serves it on coreml-gpu, its manifest on coreml-ane",
+                      str(caught.exception))
 
     def test_the_release_gate_leaves_out_an_unserved_ane(self):
         import release_gate

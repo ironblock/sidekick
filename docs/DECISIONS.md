@@ -4715,8 +4715,12 @@ cost more.
 **Decision.** Where a model is served comes from its committed manifest's
 `compute_units`, the same value the daemon loads it with. It is served on
 the ANE for `cpu_and_ne`, `all`, or no key at all (D14's default), and
-then everything runs as before; tooling that can't tell (an embedder's
-gates name no served path) treats the model as ANE-served. For a model
+then everything runs as before; an unknown value is an error, as in the
+daemon. Every converter reads it: those built on the recipes
+(`recipes.embedder`, `recipes.classifier`) through the manifest they
+check, and those that build their own gates (fev, julia, laya, gliner2,
+agentjev, nli) through `ClassifierGates.paths(manifest.served_path(…))`;
+gates that name no served path are treated as ANE-served. For a model
 served on `cpu_and_gpu` or `cpu_only`, nothing in conversion or grading
 compiles a program for the ANE:
 - **The converters** (`tools/sidekick_convert`) don't load its buckets on
@@ -4730,7 +4734,11 @@ compiles a program for the ANE:
   runs no ane worker. Its report lists the ane path under `not_graded`,
   with the reason.
 - **The release gate** never serves such a model on coreml-ane, even
-  where models.json holds a grade for it from an earlier build.
+  where models.json holds a grade for it from an earlier build. A
+  baselined coreml-ane entry it leaves out isn't a failure, but its PASS
+  line counts it ("N not run (D56)"), and it refuses `--update-baseline`
+  with the override below, which would baseline a path later runs never
+  check.
 - `tools/measure_classifier.py` leaves the ANE out of its default paths.
 
 The ANE path is recorded as not graded, not as a failing grade:
@@ -4740,9 +4748,12 @@ The ANE path is recorded as not graded, not as a failing grade:
 - **A model card** says "Neural Engine not graded" for that build, with a
   note linking here, and doesn't fill the gap with another build's ANE
   grade from models.json; its summary says the build is graded on every
-  path it runs on but the Neural Engine.
+  path it runs on but the Neural Engine, when nothing on the card has a
+  letter for it. A letter for the same files, from a report runs.toml
+  still describes, wins over "not graded".
 - **models.json** has no row for the path, since nothing was measured;
-  the served path's row says why in its note. A hand-written classifier
+  the served path's row says why in its note, unless an older report
+  still gives the path a row. A hand-written classifier
   table in MODELS.md may write "not graded" in an ANE cell, and
   `models_table.py --check` then requires that models.json has no row
   for it.
@@ -4767,7 +4778,10 @@ investigating whether a GPU-served model could move to the ANE.
   build converted and graded under this decision has no ANE grade of its
   own; while an older build's ANE row is still in models.json, that
   build's card lists it in its Fidelity table as graded on files it can't
-  confirm, beside this build's "not graded".
+  confirm, beside this build's "not graded". A regrade replaces a
+  build's older ANE grade only when the older report is taken out of
+  runs.toml ([PUBLISHING.md](PUBLISHING.md#the-checksum-ledger) says
+  how).
 - **The ANE weight limit (D32) is unaffected:** it measures weight files
   on disk, which compiles nothing.
 - **On an Intel Mac** the ane path was already skipped for want of a
@@ -4778,7 +4792,9 @@ investigating whether a GPU-served model could move to the ANE.
 - **A per-model flag in models.toml:** a second source of truth that
   could disagree with the manifest the daemon actually serves.
   models.toml's `served` already mirrors the manifest, and the release
-  gate, which reads it, requires the two to agree.
+  gate, which reads it, checks before any model runs that it names the
+  path each committed manifest serves (and its tests check the committed
+  data in CI).
 - **Treating `--paths ane` as the parity suite's override:** a run
   usually covers every model in a directory, so naming the path would
   compile every GPU-served model in it for the ANE.

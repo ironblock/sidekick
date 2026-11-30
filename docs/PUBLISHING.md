@@ -161,7 +161,18 @@ earlier build of the same model. A path the report lists as not graded
 [D56](DECISIONS.md#d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there))
 is recorded as a grade with no letter (`"grade": null`) and the reason
 (`"not_graded"`), and the card says "not graded" there rather than
-borrowing another build's grade.
+borrowing another build's grade. A letter for the same files, from any
+report runs.toml describes, wins over it.
+
+**Regrading a build** replaces its published grades only when the older
+report goes: describe the new report in runs.toml and remove the older
+one's entry, then run `ledger.py add` on the build again with
+`--reports` (its entry takes the new report's grades) and
+`tools/models_table.py` (its rows come from the new report). This is how
+a regrade under D56 retires a GPU-served model's older Neural Engine
+grade. Kept in runs.toml, the older report's grades stay in the ledger
+entry and in models.json beside the new ones, and its ANE letter keeps
+winning on the card.
 
 **Tooling** (`tools/ledger.py`, standard library only):
 

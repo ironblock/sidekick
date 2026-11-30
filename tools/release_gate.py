@@ -19,12 +19,16 @@ What it does:
    models directories given, and identifies each build in the checksum
    ledger (docs/data/ledger.json, the same hashes `tools/ledger.py verify`
    compares), so the baseline records exactly which build it graded.
+   Before any model runs, it checks that models.toml's `served` is the
+   path each model's committed manifest serves (`compute_units`).
 3. For each model, one at a time, on its default path (models.toml's
    `served`, the fp16 Core ML build) and on any other paths asked for with
    `--paths` (every (path, precision) docs/data/models.json grades on this
    chip, such as onnx-cpu's fp32, fp16-weights and int8 builds; never
    coreml-ane for a model served elsewhere, which would compile it for the
-   ANE, unless `--grade-unserved-ane` asks for it, D56): serves
+   ANE, unless `--grade-unserved-ane` asks for it, D56; a baselined entry
+   left out that way is counted "not run (D56)", and the override can't
+   update the baseline): serves
    the build from sidekickd on 127.0.0.1, on a free port outside 8790-8799,
    in the gate's own home (below), with a models directory holding only
    that build. A path other than the default is served through the
@@ -1478,13 +1482,48 @@ def _chat_check_python(python: str, todo: list):
 def unserved_ane(meta: dict, grade_unserved: bool) -> bool:
     """Whether the gate leaves out a model's coreml-ane path (D56): the
     model is served elsewhere (models.toml's `served`, which must be what
-    its manifest serves), and `--grade-unserved-ane` doesn't ask for it.
-    A path the model isn't served on is left out even where models.json
-    holds an older grade for it."""
+    its manifest serves: manifest_served()), and `--grade-unserved-ane`
+    doesn't ask for it. A path the model isn't served on is left out even
+    where models.json holds an older grade for it."""
     return meta.get("served", "coreml-ane") != "coreml-ane" and not grade_unserved
 
 
-def plan(args, this_chip: str, by_key: dict, home: Home) -> list[Target]:
+# A committed manifest's compute_units (none: the default) -> the path it serves.
+UNITS_PATH = {None: "coreml-ane", "cpu_and_ne": "coreml-ane", "all": "coreml-ane", "cpu_and_gpu": "coreml-gpu",
+              "cpu_only": "coreml-cpu"}
+
+
+def manifest_served(model: str) -> str | None:
+    """The path the model's committed manifest (examples/manifests/,
+    examples/classifiers/ or examples/chat/) serves it on, from its
+    `compute_units`; None without a committed manifest. An unknown value
+    is an error, as the daemon's registry refuses it."""
+    for p in (REPO / "examples" / "manifests" / model / "manifest.toml",
+              REPO / "examples" / "classifiers" / model / "classifier.toml",
+              REPO / "examples" / "chat" / model / "chat.toml"):
+        if p.is_file():
+            units = tomllib.loads(p.read_text()).get("compute_units")
+            if units not in UNITS_PATH:
+                raise SystemExit(f"{p.relative_to(REPO)}: compute_units {units!r} is not one of "
+                                 f"{', '.join(u for u in UNITS_PATH if u)}")
+            return UNITS_PATH[units]
+    return None
+
+
+def check_served(models: dict, wanted: list) -> None:
+    """Fail before any model runs if models.toml's `served` isn't the path
+    the committed manifest serves: the default target, and D56's choice of
+    which paths to leave out, both read models.toml."""
+    bad = [f"{m}: models.toml serves it on {models[m]['served']}, its manifest on {s}" for m in wanted
+           if (s := manifest_served(m)) is not None and s != models[m]["served"]]
+    if bad:
+        raise SystemExit("docs/data/models.toml's served path disagrees with the committed manifest:\n  "
+                         + "\n  ".join(bad))
+
+
+def plan(args, this_chip: str, by_key: dict, home: Home) -> tuple[list[Target], list[tuple]]:
+    """The targets to run, and the keys D56 left out: (model, path, variant)
+    for each coreml-ane target asked for of a model served elsewhere."""
     models = models_toml()
     builds = find_builds([Path(d) for d in args.models_dir])
     refs = [Path(d) for d in args.refs]
@@ -1497,7 +1536,8 @@ def plan(args, this_chip: str, by_key: dict, home: Home) -> list[Target]:
     bad = [p for p in args.paths if p not in PATH_ORDER and p not in ("default", "all")]
     if bad:
         raise SystemExit(f"--paths: unknown {', '.join(bad)}")
-    out = []
+    check_served(models, wanted)
+    out, dropped = [], []
     for model in wanted:
         meta = models[model]
         default = (meta["served"], "fp16")
@@ -1507,6 +1547,7 @@ def plan(args, this_chip: str, by_key: dict, home: Home) -> list[Target]:
                 targets.append((path, variant))
         if unserved_ane(meta, args.grade_unserved_ane) and any(p == "coreml-ane" for p, _ in targets):
             # D56: serving it there compiles it for the ANE, whose cache no user can delete
+            dropped += [(model, p, v) for p, v in targets if p == "coreml-ane"]
             targets = [(p, v) for p, v in targets if p != "coreml-ane"]
             print(f"[{model} @ coreml-ane] not run: served on {meta['served']}, not the Neural Engine (D56; "
                   "--grade-unserved-ane runs it)", flush=True)
@@ -1532,7 +1573,7 @@ def plan(args, this_chip: str, by_key: dict, home: Home) -> list[Target]:
             if t.build is not None:
                 t.ref = find_reference(refs, model, t.build)
             out.append(t)
-    return out
+    return out, dropped
 
 
 def main() -> int:
@@ -1568,6 +1609,11 @@ def main() -> int:
     ap.add_argument("--update-baseline", action="store_true")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
+    if args.update_baseline and args.grade_unserved_ane:
+        # D56: the baseline is what every later run checks, and those leave
+        # out the Neural Engine path of a model served elsewhere
+        ap.error("--update-baseline can't be combined with --grade-unserved-ane: the gate never runs the paths "
+                 "it adds, so their baseline would go unchecked (D56)")
 
     this_chip = chip()
     base = json.loads(args.baseline.read_text()) if args.baseline.exists() else {"entries": []}
@@ -1581,7 +1627,9 @@ def main() -> int:
 
 
 def gate(args, this_chip, base, tol, by_key, home) -> int:
-    todo = plan(args, this_chip, by_key, home)
+    todo, dropped = plan(args, this_chip, by_key, home)
+    # Baselined targets D56 left out: not failures, but the PASS line says so.
+    d56 = [k for k in dropped if k in by_key]
     if args.list:
         for t in todo:
             b = t.build
@@ -1661,11 +1709,15 @@ def gate(args, this_chip, base, tol, by_key, home) -> int:
         print(f"not available here ({len(unavailable)}): " + ", ".join(unavailable))
     if not_run:
         print(f"not run ({stop}): " + ", ".join(not_run))
+    if d56:
+        print(f"baselined but not run, served off the Neural Engine (D56): "
+              + ", ".join(f"{m} @ {p} {v}" for m, p, v in d56))
 
     if args.json:
         args.json.write_text(json.dumps({"provenance": prov, "seconds": total, "results": results,
                                          "errors": {" ".join(k): e for k, e in errors.items()},
-                                         "not_available": unavailable, "not_run": not_run}, indent=1) + "\n")
+                                         "not_available": unavailable, "not_run": not_run,
+                                         "not_run_d56": [" ".join(k) for k in d56]}, indent=1) + "\n")
 
     if args.update_baseline:
         if errors or not_run:
@@ -1678,7 +1730,8 @@ def gate(args, this_chip, base, tol, by_key, home) -> int:
     sha = (prov["commit"] or "unknown")[:7] + ("+dirty" if prov["dirty"] else "")
     print(f"release gate: {'PASS' if ok else 'FAIL'} — {len(results) - len(drifted) - len(unbaselined)} within "
           f"tolerance, {len(drifted)} drifted, {len(errors)} errors, {len(missing)} baselined but missing, "
-          f"{len(not_run)} not run, {len(unbaselined)} without a baseline, {len(unavailable)} not available here — "
+          f"{len(not_run)} not run, " + (f"{len(d56)} not run (D56), " if d56 else "")
+          + f"{len(unbaselined)} without a baseline, {len(unavailable)} not available here — "
           f"{prov['sidekick'] or version} ({sha}), {prov['chip']}, {prov['os']}, {total / 60:.1f} min")
     return 0 if ok else 1
 

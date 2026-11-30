@@ -467,9 +467,11 @@ def summary(model, m, manifest, backend, builds, rows):
              else "for ONNX Runtime's CPU backend on macOS and Linux")
     held = (f"one build, `{builds[0]['variant']}/`" if len(builds) == 1
             else f"{len(builds)} builds" if builds else "no build yet")
-    # paths the builds' grading deliberately left out (D56)
+    # paths the builds' grading deliberately left out (D56), where nothing
+    # on the card has a letter for them
+    lettered = {g["path"] for b in builds for g in b["grades"] if g["grade"]} | {r["path"] for r in rows if r["grade"]}
     skipped = [PATH_NAME[p] for p in BACKEND_PATHS[backend]
-               if any(g["path"] == p and not g["grade"] and g.get("not_graded") for b in builds for g in b["grades"])]
+               if p not in lettered and any(p in ungraded_paths(b) for b in builds)]
     but = f" but the {' and '.join(skipped)}, where sidekick doesn't serve it" if skipped else ""
     return (f"[{repo}]({hf_url(repo, rev)}), {article} {m['family']} {what}{dims}, converted to "
             f"{BACKEND_NAME[backend]} by [sidekick]({GITHUB}) {where}. This repository holds {held}, "
@@ -488,6 +490,14 @@ def build_size(b):
     return sum(e["size"] for e in b["files"])
 
 
+def ungraded_paths(b):
+    """The paths a build's grading deliberately left out (D56: a "grade"
+    with no letter and why), where no report of the same files has a letter
+    for them: a letter from any report of these files wins."""
+    return ({g["path"] for g in b["grades"] if not g["grade"] and g.get("not_graded")}
+            - {g["path"] for g in b["grades"] if g["grade"]})
+
+
 def runs_on(b, rows, backend, served):
     """Each compute path's grade on Apple silicon (any chip where nothing
     was graded there), the default marked: the build's own grade where its
@@ -498,7 +508,7 @@ def runs_on(b, rows, backend, served):
         return chip(g["chip"]).startswith("Apple")
 
     own = [g for g in b["grades"] if g["grade"]]
-    not_graded = {g["path"] for g in b["grades"] if not g["grade"] and g.get("not_graded")}
+    not_graded = ungraded_paths(b)
     published = [r for r in rows if r["grade"] and r["precision"] == b["quantization"]]
     if any(apple(g) for g in own + published):
         own, published = [g for g in own if apple(g)], [r for r in published if apple(r)]
@@ -682,6 +692,8 @@ def fidelity(model, m, manifest, backend, builds, rows, link):
     for b in builds:
         for g in b["grades"]:
             key = (g["path"], chip(g["chip"]), b["id"])
+            if not g["grade"] and g["path"] not in ungraded_paths(b):
+                continue    # a letter for these files on this path wins over "not graded"
             if key not in covered:
                 covered.add(key)
                 trows.append([path_name(g["path"], g["path"] == served), chip(g["chip"]),
