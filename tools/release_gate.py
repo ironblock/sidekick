@@ -22,7 +22,9 @@ What it does:
 3. For each model, one at a time, on its default path (models.toml's
    `served`, the fp16 Core ML build) and on any other paths asked for with
    `--paths` (every (path, precision) docs/data/models.json grades on this
-   chip, such as onnx-cpu's fp32, fp16-weights and int8 builds): serves
+   chip, such as onnx-cpu's fp32, fp16-weights and int8 builds; never
+   coreml-ane for a model served elsewhere, which would compile it for the
+   ANE, unless `--grade-unserved-ane` asks for it, D56): serves
    the build from sidekickd on 127.0.0.1, on a free port outside 8790-8799,
    in the gate's own home (below), with a models directory holding only
    that build. A path other than the default is served through the
@@ -1473,6 +1475,15 @@ def _chat_check_python(python: str, todo: list):
                          f"environment (tools/chat_bench/requirements.txt)")
 
 
+def unserved_ane(meta: dict, grade_unserved: bool) -> bool:
+    """Whether the gate leaves out a model's coreml-ane path (D56): the
+    model is served elsewhere (models.toml's `served`, which must be what
+    its manifest serves), and `--grade-unserved-ane` doesn't ask for it.
+    A path the model isn't served on is left out even where models.json
+    holds an older grade for it."""
+    return meta.get("served", "coreml-ane") != "coreml-ane" and not grade_unserved
+
+
 def plan(args, this_chip: str, by_key: dict, home: Home) -> list[Target]:
     models = models_toml()
     builds = find_builds([Path(d) for d in args.models_dir])
@@ -1494,6 +1505,11 @@ def plan(args, this_chip: str, by_key: dict, home: Home) -> list[Target]:
         for path, variant in graded_targets(model, this_chip):
             if (path, variant) != default and ("all" in args.paths or path in named):
                 targets.append((path, variant))
+        if unserved_ane(meta, args.grade_unserved_ane) and any(p == "coreml-ane" for p, _ in targets):
+            # D56: serving it there compiles it for the ANE, whose cache no user can delete
+            targets = [(p, v) for p, v in targets if p != "coreml-ane"]
+            print(f"[{model} @ coreml-ane] not run: served on {meta['served']}, not the Neural Engine (D56; "
+                  "--grade-unserved-ane runs it)", flush=True)
         for path, variant in targets:
             if meta["task"] == "chat":
                 variant = CHAT_VARIANT
@@ -1528,6 +1544,9 @@ def main() -> int:
     ap.add_argument("--paths", nargs="+", default=["default"],
                     help="default, all, or path names: the graded (path, precision) pairs to run")
     ap.add_argument("--models", nargs="+", help="only these published models")
+    ap.add_argument("--grade-unserved-ane", action="store_true",
+                    help="also run coreml-ane, where --paths asks for it, for a model served off the Neural Engine "
+                         "(D56; each first load there leaves a compiled copy in a cache no user can delete)")
     ap.add_argument("--daemon", help="a built sidekickd to gate instead of building one")
     ap.add_argument("--onnx-runtime", help="libonnxruntime for onnx-cpu builds (else ORT_DYLIB_PATH or beside "
                                             "the binary)")

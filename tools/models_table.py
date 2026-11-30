@@ -13,7 +13,10 @@ Inputs:
   the machine was idle. An embedder graded on the long-input corpus
   (fixtures/parity/corpus_long.toml, the report's `long` section) gets
   that result as a note on the same row; the row's grade is the main
-  corpus's, and a gate failed on long inputs fails it.
+  corpus's, and a gate failed on long inputs fails it. A path a report
+  deliberately left ungraded (its `not_graded`: the Neural Engine path of
+  a model served elsewhere, D56) gets no row, since nothing was measured;
+  the served path's row says why in its note.
 - docs/data/carried.toml: Core ML results that so far exist only as
   docs/MODELS.md tables.
 - fixtures/parity/expectations.toml `[grades]`: the letter scales, which
@@ -293,7 +296,8 @@ def from_reports(dirs, runs, models, grades):
                     long, long_failed = long_note(m, p["path"], grades, f.name)
                     row["gate_failed"] = row["gate_failed"] or long_failed
                     row["note"] = join_notes(notes.get(f"{f.name}:{m['id']}:{row['path']}"), long,
-                                             capped_note(m["id"], p), failures_note(p, m))
+                                             capped_note(m["id"], p), failures_note(p, m),
+                                             not_graded_note(m, row, models))
                     row["threads"] = runs.get("threads", {}).get(f"{f.name}:{m['id']}", row["threads"])
                     # a gate failed on long inputs fails the row (F), whatever the main corpus's letter
                     finish(row, grades, None if long_failed else p["letter"])
@@ -309,7 +313,8 @@ def from_reports(dirs, runs, models, grades):
                                mean=rounded(finite(p.get("mean_dp"))), rank_flips=len(p.get("flips") or []))
                     grading_ms(row, p, meta)
                     row["note"] = join_notes(notes.get(f"{f.name}:{c['id']}:{row['path']}"),
-                                             capped_note(c["id"], p), failures_note(p, c))
+                                             capped_note(c["id"], p), failures_note(p, c),
+                                             not_graded_note(c, row, models))
                     finish(row, grades, p["letter"])
                     rows.append(row)
     return rows, used
@@ -370,6 +375,22 @@ def capped_note(model, p):
 def failures_note(p, m):
     notes = list(p.get("failures") or [])
     return "; ".join(f"Gate failed: {n}" for n in notes) or None
+
+
+NOT_GRADED_NAME = {"coreml-ane": "the Neural Engine", "coreml-gpu": "the GPU", "coreml-cpu": "the CPU"}
+
+
+def not_graded_note(rec, row, models):
+    """The paths a report deliberately left ungraded (its `not_graded`: D56,
+    the Neural Engine path of a model served elsewhere), as a note on the
+    served path's row: such a path has no row, since nothing was measured,
+    and the note says why it is missing."""
+    if row["path"] != models[row["model"]]["served"]:
+        return None
+    names = [NOT_GRADED_NAME.get(REPORT_PATH.get(p.get("path")), p.get("path")) for p in rec.get("not_graded") or []]
+    if not names:
+        return None
+    return f"Not graded on {' or '.join(names)}, where sidekick doesn't serve it (D56)"
 
 
 def from_carried(carried, models, grades):
@@ -1787,12 +1808,15 @@ HAND_WRITTEN = re.compile(r"as `([^`]+)`")
 CELL = re.compile(r"^\**([A-F])\**\s+([0-9.]+(?:e-?\d+)?)")
 RATIO = re.compile(r"([0-9.]+)× ceiling(?:, ([A-D]) level)?")
 LETTER = re.compile(r"^\**([A-F])\**(?:[,:\s]|$)")
+NOT_GRADED_CELL = re.compile(r"^not graded\b")
 INTEL_HEADER = ["model", "Core ML CPU", "Core ML GPU"]
 
 
 def check_hand_written(text, rows):
     """The classifier and reranker tables' CPU, GPU and ANE cells against
-    the M1 Max rows: same grade, same error. Returns the problems."""
+    the M1 Max rows: same grade, same error. A cell that reads "not graded"
+    (D56: a path a model isn't served on) must have no row. Returns the
+    problems."""
     idx = index(rows)
     problems, header = [], None
     for line in text.split("\n"):
@@ -1808,7 +1832,10 @@ def check_hand_written(text, rows):
             continue
         for col, path in (("CPU", "coreml-cpu"), ("GPU", "coreml-gpu"), ("ANE", "coreml-ane")):
             r, c = idx.get((m.group(1), path, "fp16", M1)), CELL.match(cells[header.index(col)])
-            if r is None or c is None:
+            if NOT_GRADED_CELL.match(cells[header.index(col)]):
+                if r is not None:
+                    problems.append(f"{m.group(1)} {col}: the table says not graded, models.json {r['grade']}")
+            elif r is None or c is None:
                 problems.append(f"{m.group(1)} {col}: no {'row in models.json' if r is None else 'grade in the cell'}")
             elif c.group(1) != r["grade"] or not math.isclose(float(c.group(2)), r["error"], rel_tol=1e-9):
                 problems.append(f"{m.group(1)} {col}: the table says {c.group(1)} {c.group(2)}, "

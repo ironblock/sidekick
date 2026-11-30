@@ -27,7 +27,10 @@ The card is generated from committed data, never written by hand:
 - docs/data/licences.toml: the licence, training data and publishing tier,
   from which the notice (tier 2a) or the consent terms (tier 2b) are built;
 - docs/data/ledger.json: each build's files, sha256 and size, what produced
-  it, and the grades its exact files were graded with;
+  it, and the grades its exact files were graded with, or the paths their
+  grading left out and why (D56: a model's Neural Engine path where it
+  isn't served there, which the card shows as not graded rather than
+  borrowing another build's grade);
 - docs/data/publishing.toml: publisher exports listed as ONNX alternatives.
 
 Usage:
@@ -108,6 +111,7 @@ DOCS = {
     "compiled": ("docs/PUBLISHING.md", "compiled-programs-not-packages"),
     "reproduce": ("docs/CONVERTING.md", "reproducing-a-published-build"),
     "shared": ("docs/DECISIONS.md", "d49--one-weights-file-per-chunk-shared-by-every-bucket"),
+    "unserved-ane": ("docs/DECISIONS.md", "d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there"),
 }
 
 
@@ -463,9 +467,13 @@ def summary(model, m, manifest, backend, builds, rows):
              else "for ONNX Runtime's CPU backend on macOS and Linux")
     held = (f"one build, `{builds[0]['variant']}/`" if len(builds) == 1
             else f"{len(builds)} builds" if builds else "no build yet")
+    # paths the builds' grading deliberately left out (D56)
+    skipped = [PATH_NAME[p] for p in BACKEND_PATHS[backend]
+               if any(g["path"] == p and not g["grade"] and g.get("not_graded") for b in builds for g in b["grades"])]
+    but = f" but the {' and '.join(skipped)}, where sidekick doesn't serve it" if skipped else ""
     return (f"[{repo}]({hf_url(repo, rev)}), {article} {m['family']} {what}{dims}, converted to "
             f"{BACKEND_NAME[backend]} by [sidekick]({GITHUB}) {where}. This repository holds {held}, "
-            "graded against the original model on every compute path it runs on.")
+            f"graded against the original model on every compute path it runs on{but}.")
 
 
 def served_path(m, manifest, backend):
@@ -483,11 +491,14 @@ def build_size(b):
 def runs_on(b, rows, backend, served):
     """Each compute path's grade on Apple silicon (any chip where nothing
     was graded there), the default marked: the build's own grade where its
-    files were graded, else the published one."""
+    files were graded, else the published one. A path the build's grading
+    deliberately left out (D56: the Neural Engine, for a model served
+    elsewhere) says so, and borrows no other build's grade."""
     def apple(g):
         return chip(g["chip"]).startswith("Apple")
 
     own = [g for g in b["grades"] if g["grade"]]
+    not_graded = {g["path"] for g in b["grades"] if not g["grade"] and g.get("not_graded")}
     published = [r for r in rows if r["grade"] and r["precision"] == b["quantization"]]
     if any(apple(g) for g in own + published):
         own, published = [g for g in own if apple(g)], [r for r in published if apple(r)]
@@ -495,14 +506,15 @@ def runs_on(b, rows, backend, served):
     for g in own:
         grades.setdefault(g["path"], set()).add(g["grade"])
     for r in published:
-        if r["path"] not in {g["path"] for g in own}:
+        if r["path"] not in {g["path"] for g in own} | not_graded:
             grades.setdefault(r["path"], set()).add(r["grade"])
     out = []
     for p in BACKEND_PATHS[backend]:
+        name = PATH_NAME[p] + (" (default)" if backend == "coreml" and p == served else "")
         if p in grades:
-            worst = max(grades[p])
-            name = PATH_NAME[p] + (" (default)" if backend == "coreml" and p == served else "")
-            out.append(f"{name} {worst}")
+            out.append(f"{name} {max(grades[p])}")
+        elif p in not_graded:
+            out.append(f"{name} not graded")
     return ", ".join(out) or "not graded yet"
 
 
@@ -666,6 +678,7 @@ def fidelity(model, m, manifest, backend, builds, rows, link):
         trows.append([path_name(r["path"], r["served"] and backend == "coreml"), chip(r["chip"]), r["os"] or ""]
                      + ([WEIGHTS_NAME.get(r["precision"], r["precision"])] if weights else [])
                      + [f"**{r['grade']}**" if r["grade"] else "", measure, files(b)])
+    ungraded = []
     for b in builds:
         for g in b["grades"]:
             key = (g["path"], chip(g["chip"]), b["id"])
@@ -674,7 +687,9 @@ def fidelity(model, m, manifest, backend, builds, rows, link):
                 trows.append([path_name(g["path"], g["path"] == served), chip(g["chip"]),
                               (g["os"] or "").split(" (")[0]]
                              + ([WEIGHTS_NAME.get(b["quantization"], b["quantization"])] if weights else [])
-                             + [f"**{g['grade']}**", "—", files(b)])
+                             + [f"**{g['grade']}**" if g["grade"] else "not graded", "—", files(b)])
+                if not g["grade"] and g.get("not_graded") and g["path"] not in ungraded:
+                    ungraded.append(g["path"])
     kind = {"embed": "grades-embed", "classify": "grades-classify", "rerank": "grades-rerank"}[m["task"]]
     header = ["Compute path", "Chip", "OS"] + (["Weights"] if weights else []) + \
         ["Grade", measure_header(m), "Graded files"]
@@ -685,6 +700,9 @@ def fidelity(model, m, manifest, backend, builds, rows, link):
     notes = [f"- **{PATH_NAME[r['path']]}, {chip(r['chip'])}"
              + (f", {WEIGHTS_NAME.get(r['precision'], r['precision'])}" if weights else "")
              + f":** {r['note']}" for r in rows if r.get("note")]
+    notes += [f"- **{PATH_NAME[p]}:** not graded. sidekick serves this model on the "
+              f"{PATH_NAME.get(served, 'other compute paths')}, and doesn't compile or grade a model on the "
+              f"{PATH_NAME[p]} where it isn't served there ({link('unserved-ane', 'why')})." for p in ungraded]
     if notes:
         out += ["", *notes]
     return "\n".join(out)
