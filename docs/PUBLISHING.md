@@ -136,7 +136,7 @@ One entry per build:
 | `fingerprint` | the build fingerprint tools/mteb_transfer.py records, from the same hashes |
 | `produced` | converter and its commit, coremltools, PyTorch, Python, OS, Xcode, machine, conversion date; `null` where nothing recorded it |
 | `files` | each distinct file once: sha256, size, and every path that holds it |
-| `grades` | the parity reports that graded these exact files: path, chip, OS, letter, report |
+| `grades` | the parity reports that graded these exact files: path, chip, OS, letter, report; or, for a path the report deliberately left ungraded, no letter and why |
 | `published` | each upload: repository, revision, date, sidekick release |
 | `evidence`, `recorded`, `note` | `hashed` (from the files) or `sha256sums` (from an archived listing); when; anything else |
 
@@ -156,7 +156,12 @@ this build's file at the same path. By default only reports
 [data/runs.toml](data/runs.toml) describes count, the ones whose grades are
 published; `--any-report` also takes a release candidate's own. So a card
 can say which grades belong to the very files it lists, rather than to an
-earlier build of the same model.
+earlier build of the same model. A path the report lists as not graded
+(the Neural Engine path of a model served elsewhere,
+[D56](DECISIONS.md#d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there))
+is recorded as a grade with no letter (`"grade": null`) and the reason
+(`"not_graded"`), and the card says "not graded" there rather than
+borrowing another build's grade.
 
 **Tooling** (`tools/ledger.py`, standard library only):
 

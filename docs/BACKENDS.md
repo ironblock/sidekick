@@ -71,9 +71,12 @@ names its compute units with an optional top-level key, in
 - [D27](DECISIONS.md#d27--refuse-multi-shape-core-ml-models-at-load-on-macos-27)'s shape guard runs for every choice: it reads the model description,
   which doesn't depend on compute units, so a multi-shape artifact is
   refused on macOS 27 whatever the manifest asks for.
-- The parity suite grades every path regardless. The configured one is the
-  path a model is served on, so it is the grade that matters for that
-  model.
+- The parity suite grades the CPU and GPU paths of every model, and the
+  ANE path of a model served there. A model served elsewhere isn't
+  compiled for the ANE or graded there, during conversion or grading
+  ([D56](DECISIONS.md#d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there)).
+  The configured path is the one a model is served on, so it is the grade
+  that matters for that model.
 
 ### The ANE weight cap
 
@@ -235,7 +238,10 @@ sources:
   machine's chip or macOS build differs, since another compiler can place
   operations differently. The converter records a plan for the units the
   manifest serves with and, as an alternative, for the other of
-  `cpu_and_ne` and `cpu_and_gpu`; the one for the units the model runs on
+  `cpu_and_ne` and `cpu_and_gpu` (not `cpu_and_ne` for a model served
+  off the ANE, since reading it compiles the model there:
+  [D56](DECISIONS.md#d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there));
+  the one for the units the model runs on
   is reported, so a model the operator moves ([D38](DECISIONS.md#d38--the-operator-may-choose-a-models-compute-units)) keeps its report. A
   plan recorded only for other units isn't reported.
 - `live`, with `report_compute_plans = true`: the daemon reads the plan

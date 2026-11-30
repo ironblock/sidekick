@@ -99,9 +99,15 @@ For a Core ML job, for every bucket, `core.run()`:
      least 80% of assigned ops on the ANE, and no fused attention reading a
      mask built outside its ANE procedure (D25). An unreadable plan, or one
      with every op unassigned, fails, after one re-read from an APFS clone
-     (see the stale-cache gotcha);
-   - **accuracy per compute path**: CPU_AND_NE (what sidekick serves) and
-     CPU_ONLY (an independent execution of the same graph). Embedders:
+     (see the stale-cache gotcha). For a model served elsewhere, the plan
+     for its own compute units is only reported;
+   - **accuracy per compute path**: CPU_AND_NE (what sidekick serves by
+     default) and CPU_ONLY (an independent execution of the same graph); a
+     classifier whose manifest names its `compute_units` is gated on that
+     path and reports the others. A model served off the ANE isn't loaded
+     on the ANE at all, and its ANE path is reported as not graded
+     ([D56](DECISIONS.md#d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there);
+     `--grade-unserved-ane` grades it). Embedders:
      cosine ≥ 0.999 against the fp32 reference. Classifiers: the served
      decision agrees with fp32 (the argmax wherever the fp32 top-2 margin is
      ≥ 0.05; for a multi-label case, each label's sign wherever its fp32 logit
@@ -763,7 +769,9 @@ converter stores them once per chunk (`shared_weights.py`):
     byte for byte;
   - every compiled `model.mil` equals the separate build's once weight
     offsets are set aside: the same program, with its constants elsewhere;
-  - on CPU_ONLY, CPU_AND_GPU and CPU_AND_NE, every program gives the
+  - on CPU_ONLY, CPU_AND_GPU and CPU_AND_NE (the ANE only for a model
+    served there, [D56](DECISIONS.md#d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there)),
+    every program gives the
     separate build's outputs on the gate cases, bit for bit (each chunk fed
     the separate build's input, so each program is judged alone). Each
     comparison runs in a child process with a Core ML cache of its own,
