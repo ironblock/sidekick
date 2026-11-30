@@ -2936,6 +2936,20 @@ Measured on an M1 Max, macOS 27.0, ONNX Runtime 1.28.3:
   `/v1/embeddings` and `/v2/embed` picks the end that is cut, or refuses
   an over-long input.
 
+**Amendment (November 2026): where the pinned runtime is fetched from.**
+Microsoft's release archives, which the pins above name, have been
+unreachable since `github.com/microsoft/onnxruntime` started returning 404
+on 2026-11-17 (#223). `tools/fetch_onnxruntime.sh` now takes the same
+libraries, with their licence and notices, out of sidekick's own v0.17.0
+release archives, which carry them unmodified, and checks both the archive
+and the library against pinned sha256s; its header records the upstream
+archives they came from. CI, source builds and later release archives get
+the runtime 0.17.0 ships, byte for byte, so no model's numbers move. That
+makes the v0.17.0 release a dependency of every later build: its assets
+must not be deleted or replaced (re-running its release job would replace
+them), and the pins fail closed if they are. A runtime with a maintained
+official source is a follow-up.
+
 ## D41 — The nli format: NLI cross-encoders as zero-shot classifiers
 A natural-language-inference cross-encoder reads a (premise, hypothesis)
 pair and says whether the premise entails, contradicts or is neutral
