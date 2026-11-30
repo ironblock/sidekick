@@ -81,6 +81,17 @@ def stats(values):
     return {"max": float(v.max()), "p99": float(np.percentile(v, 99)), "mean": float(v.mean())}
 
 
+def default_paths(man):
+    """The paths measured without --paths: ane, cpu and gpu, without ane for
+    a model the manifest serves off the Neural Engine (D56). An unknown
+    compute_units is an error, as for the converters (manifest.served_path)."""
+    units = man.get("compute_units", "cpu_and_ne")
+    if units not in ("cpu_and_ne", "all", "cpu_and_gpu", "cpu_only"):
+        raise SystemExit(f"classifier.toml: compute_units {units!r} is not one of cpu_and_ne, cpu_and_gpu, "
+                         "cpu_only, all")
+    return "ane,cpu,gpu" if units in ("cpu_and_ne", "all") else "cpu,gpu"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("model_dir", type=Path)
@@ -94,9 +105,8 @@ def main():
 
     man = tomllib.loads((args.model_dir / "classifier.toml").read_text())
     if args.paths is None:
-        on_ane = man.get("compute_units", "cpu_and_ne") in ("cpu_and_ne", "all")
-        args.paths = "ane,cpu,gpu" if on_ane else "cpu,gpu"
-        if not on_ane:
+        args.paths = default_paths(man)
+        if "ane" not in args.paths:
             print(f"ane: not measured (served on {man['compute_units']}, D56); --paths ane,cpu,gpu measures it")
     laya = man["classify"].get("format") == "laya"
     calibration = man["classify"].get("calibration", {})

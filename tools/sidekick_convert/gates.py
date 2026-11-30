@@ -92,6 +92,25 @@ class EmbeddingGates:
     pad_min_cos: float = 0.99999
     plan_min_ane: float = 0.8
     pad_id_range: tuple = (1000, 30000)
+    served: str = None  # the compute units the manifest serves with (recipes.embedder); default: the ANE
+
+    def units(self):
+        """The compute units the model is served with, which its compute plan
+        is read for."""
+        return self.served or "CPU_AND_NE"
+
+    @property
+    def plan_required(self):
+        """The compute plan (and the ANE weight limit) gates only a model
+        served on the ANE; one served elsewhere has its plan reported."""
+        return self.units() in ANE_UNITS
+
+    def _paths(self):
+        """{path: parity gate}: `parity`, plus the served path at the ANE's
+        gate where `parity` doesn't name it."""
+        paths = dict(self.parity)
+        paths.setdefault(self.units(), self.parity.get("CPU_AND_NE", 0.999))
+        return paths
 
     def torch(self, wrapper, seq, cases, ports):
         w = worst(cosine(c.ref, _run_torch(wrapper, c.feed(seq, ports), ports)) for c in cases)
@@ -104,9 +123,15 @@ class EmbeddingGates:
         return f"fp32 wrapper vs the checkpoint, worst cosine {r.get('fp32', float('nan')):.7f}"
 
     def coreml(self, compiled, seq, cases, job, timing):
-        out = {"plan": _plan.gate(compiled, self.plan_min_ane)}
+        out = {"plan": _plan.gate(compiled, self.plan_min_ane) if self.plan_required
+               else _plan.report(compiled, self.units())}
         padded = next((c for c in cases if c.n < seq), None)
-        for path, gate in self.parity.items():
+        not_graded = ane_not_graded(job)
+        for path, gate in self._paths().items():
+            if not_graded and path in ANE_UNITS:
+                # loading it there would compile it for the ANE (D56)
+                out[path] = {"not_graded": not_graded}
+                continue
             m = _model(compiled, path)
             outs = [m.predict(c.feed(seq, job.ports))[job.output][0] for c in cases]
             if not all(finite(o) for o in outs):
@@ -137,9 +162,11 @@ class EmbeddingGates:
         return out
 
     def describe_coreml(self, r):
-        lines = [_plan.describe(r["plan"])] if "plan" in r else []
-        for path in self.parity:
-            if path in r:
+        lines = [_plan.describe(r["plan"])] if r.get("plan") else []
+        for path in self._paths():
+            if path in r and "not_graded" in r[path]:
+                lines.append(f"[{path}] not graded: {r[path]['not_graded']}")
+            elif path in r:
                 p = r[path]
                 lines.append(f"[{path}] n={p['n']} parity cos={p['worst']:.6f}"
                              + (f" pad {p['pad']:.7f}" if "pad" in p else "")

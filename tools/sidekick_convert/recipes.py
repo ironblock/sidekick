@@ -9,13 +9,30 @@ its backbone. `causal_lm()` makes a causal_lm.Job instead, for the
 decoder's own pipeline.
 """
 
+import dataclasses
 from pathlib import Path
 
 from . import manifest as _manifest
 from . import tokenizer as _tok
-from .core import Case, Evaluation, Job, FUSED_ATTENTION, text_ports
+from .core import ANE_UNITS, Case, Evaluation, Job, FUSED_ATTENTION, text_ports
 from .gates import ClassifierGates, EmbeddingGates
 from .wrapper import compose
+
+
+def served_gates(gates, m):
+    """`gates` for the path manifest `m` serves (its `compute_units`), where
+    that is off the Neural Engine and the gates don't already name a served
+    path: an embedder's served path gated beside its parity paths, a
+    classifier's served path gated and the rest reported (ClassifierGates.paths),
+    and either way nothing compiled for the ANE (D56). A model served on the
+    ANE keeps its gates exactly as given."""
+    served = _manifest.served_path(m)
+    if served in ANE_UNITS or gates.served is not None:
+        return gates
+    if isinstance(gates, ClassifierGates):
+        return dataclasses.replace(gates, **ClassifierGates.paths(
+            served, report=tuple(dict.fromkeys(tuple(gates.gated_paths) + tuple(gates.report_paths)))))
+    return dataclasses.replace(gates, served=served)
 
 
 def evaluation(backbone, head, tok, texts, max_len, pairs=None, truncate=False):
@@ -75,7 +92,7 @@ def embedder(*, model_id, src, buckets, backbone, head, tok, texts, calibration=
     make_wrapper, example = compose(backbone, head, ports)
     return Job(name=model_id, buckets=buckets, ports=ports, output=head.output, make_wrapper=make_wrapper,
                example=example, evaluation=cases,
-               gates=gates or EmbeddingGates(pad_id_range=(1000, min(30000, backbone.vocab_size))),
+               gates=served_gates(gates or EmbeddingGates(pad_id_range=(1000, min(30000, backbone.vocab_size))), m),
                calibration=calibration, forbid_ops=frozenset(forbid_ops) | backbone.forbid_ops,
                install_files=[(path, "manifest.toml")],
                negative_control=negative_control, timing=timing, int8_embedding=int8_embedding,
@@ -117,9 +134,9 @@ def classifier(*, model_id, src, buckets, backbone, head, tok, texts=None, pairs
     make_wrapper, example = compose(backbone, head, ports)
     return Job(name=model_id, buckets=buckets, ports=ports, output=head.output, make_wrapper=make_wrapper,
                example=example, evaluation=cases, forbid_ops=frozenset({FUSED_ATTENTION}) | backbone.forbid_ops,
-               gates=gates or ClassifierGates(**{"activation": activation,
-                                                 "pad_id_range": (1000, min(30000, backbone.vocab_size)),
-                                                 **(gate_overrides or {})}),
+               gates=served_gates(gates or ClassifierGates(**{"activation": activation,
+                                                              "pad_id_range": (1000, min(30000, backbone.vocab_size)),
+                                                              **(gate_overrides or {})}), m),
                calibration=calibration, install_files=[(path, "classifier.toml")],
                negative_control=negative_control, timing=timing, landing_required=landing_required,
                int8_embedding=int8_embedding, ignore_ane_weight_cap=ignore_ane_weight_cap, chunks=chunks,
