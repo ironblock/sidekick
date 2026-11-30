@@ -286,26 +286,14 @@ impl ChatManifest {
 
     /// Whether this Mac and this daemon's options can serve the model from
     /// `dir`, its model directory: the reason it would be skipped, if any.
-    /// Checks the operator's compute units (D38), the Neural Engine, the
-    /// cache capacity against the ANE length cap (D48), the program and
-    /// host files, symlinked program files (D51) and each program's weights
-    /// against the ANE limit (D32). Expects a [`validate`](Self::validate)d
-    /// manifest.
+    /// Checks the operator's compute units (D38) and the Neural Engine
+    /// ([`host_problem`]), then the cache capacity against the ANE length
+    /// cap (D48), the program and host files, symlinked program files (D51)
+    /// and each program's weights against the ANE limit (D32). Expects a
+    /// [`validate`](Self::validate)d manifest.
     pub fn check(&self, dir: &Path, options: &ScanOptions) -> Result<(), String> {
-        if let Some(&units) = options.compute_units.get(&self.id) {
-            if let Some(reason) = compute_units_problem(units) {
-                return Err(format!(
-                    "the daemon config's `[models.\"{}\"] compute_units` chose `{}` (D38): {reason}",
-                    self.id,
-                    units.name()
-                ));
-            }
-        }
-        if options.no_neural_engine {
-            return Err(format!(
-                "this Mac has no Neural Engine, and a `{KV_STATE_INTERFACE}` decoder runs only there (`cpu_and_ne`; \
-                 on the CPU its state crashes)"
-            ));
+        if let Some(reason) = host_problem(&self.id, options) {
+            return Err(reason);
         }
         let d = &self.decoder;
         let cap = ane_seq_cap(self.ane_max_seq_len);
@@ -340,6 +328,31 @@ impl ChatManifest {
         }
         Ok(())
     }
+}
+
+/// Why the daemon skips the open chat model `id` on this machine and with
+/// these options, whatever its files hold: the operator's compute units
+/// (D38) put it off the Neural Engine, or this Mac has none (an Intel Mac).
+/// A `kv-state-1` decoder runs only there. `None` when neither applies.
+///
+/// [`ChatManifest::check`] starts with it, and `sidekickd fetch` asks it
+/// before downloading a chat model, so the two can't disagree.
+pub fn host_problem(id: &str, options: &ScanOptions) -> Option<String> {
+    if let Some(&units) = options.compute_units.get(id) {
+        if let Some(reason) = compute_units_problem(units) {
+            return Some(format!(
+                "the daemon config's `[models.\"{id}\"] compute_units` chose `{}` (D38): {reason}",
+                units.name()
+            ));
+        }
+    }
+    if options.no_neural_engine {
+        return Some(format!(
+            "this Mac has no Neural Engine, and a `{KV_STATE_INTERFACE}` decoder runs only there (`cpu_and_ne`; \
+             on the CPU its state crashes)"
+        ));
+    }
+    None
 }
 
 /// Why `kv-state-1` can't run on `units`, or `None` for `cpu_and_ne`.
@@ -661,6 +674,29 @@ weights = "palette8"
         let err = m.check(&dir, &options).unwrap_err();
         assert!(err.contains("no Neural Engine"), "{err}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn host_problem_is_the_machine_and_the_config_alone() {
+        // No files are read: fetch asks it before downloading any.
+        assert_eq!(host_problem("minicpm5-2b", &ScanOptions::default()), None);
+        let intel = ScanOptions {
+            no_neural_engine: true,
+            ..Default::default()
+        };
+        let reason = host_problem("minicpm5-2b", &intel).unwrap();
+        assert!(reason.contains("no Neural Engine"), "{reason}");
+        let mut gpu = ScanOptions::default();
+        gpu.compute_units
+            .insert("minicpm5-2b".into(), ComputeUnits::CpuAndGpu);
+        assert!(host_problem("minicpm5-2b", &gpu)
+            .unwrap()
+            .contains("compute_units"));
+        assert_eq!(host_problem("other-model", &gpu), None, "keyed by id");
+        // The registry's check gives the same reason, before it looks at a file.
+        let m = parse(MANIFEST).unwrap();
+        let missing = std::env::temp_dir().join("sk-chat-manifest-no-such-dir");
+        assert_eq!(m.check(&missing, &intel), Err(reason));
     }
 
     #[test]

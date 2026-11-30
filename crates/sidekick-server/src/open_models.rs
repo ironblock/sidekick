@@ -26,6 +26,17 @@ pub const UNSUPPORTED: &str =
     "this build has no Core ML, and an open chat model runs on the Neural Engine (D53): build sidekickd with the \
      `coreml` feature on macOS";
 
+/// Why this daemon skips the open chat model `id` here whatever its files
+/// hold, scanning with `scan` ([`crate::scan_options`]): the machine or the
+/// config rules it out (`chat_manifest::host_problem`, which the
+/// registry's scan applies), or this build has no Core ML ([`UNSUPPORTED`],
+/// which [`crate::scan_served`] applies). `None` when neither does.
+/// `sidekickd fetch` asks it before downloading a chat model.
+pub fn host_problem(id: &str, scan: &ScanOptions) -> Option<String> {
+    sidekick_core::chat_manifest::host_problem(id, scan)
+        .or_else(|| (!sidekick_llm::SUPPORTED).then(|| UNSUPPORTED.to_string()))
+}
+
 /// A decoder's programs, as the warm-up ledger keys them.
 pub fn key(dir: &Path, manifest: &ChatManifest) -> Key {
     let paths = manifest.decoder.chunk_files().iter().map(|f| dir.join(f)).collect();

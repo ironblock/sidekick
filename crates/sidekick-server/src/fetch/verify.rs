@@ -122,6 +122,11 @@ impl LedgerBuild {
     pub fn paths(&self) -> impl Iterator<Item = &str> {
         self.files.iter().flat_map(|f| f.paths.iter().map(String::as_str))
     }
+
+    /// Whether it is an open chat model's build: it has a `chat.toml`.
+    pub fn is_chat(&self) -> bool {
+        self.paths().any(|p| p == sidekick_core::chat_manifest::CHAT_MANIFEST)
+    }
 }
 
 #[derive(Deserialize)]
@@ -217,6 +222,7 @@ mod tests {
         assert_eq!((build.variant.as_str(), p.revision.as_str()), ("int8", "r2"), "the latest upload");
         assert_eq!(latest_published(&b, Some("fp16")).unwrap().1.revision, "r1");
         assert!(latest_published(&builds(&src, "m", "onnx").unwrap(), None).is_none(), "never uploaded");
+        assert!(!b[0].is_chat());
         // The built-in ledger parses, whatever it holds.
         builds(&LedgerSource::BuiltIn, "m", "coreml").unwrap();
         std::fs::remove_dir_all(&dir).unwrap();

@@ -135,6 +135,14 @@ repository or revision (a build not published yet needs `--repo`).
   `chat.toml`; it has no buckets, so `--buckets` doesn't apply. fetch
   warms its decoder like any Core ML build; what that compile costs is in
   [BACKENDS.md](BACKENDS.md#open-chat-models-on-the-neural-engine).
+- **fetch refuses an open chat model the daemon wouldn't serve on this
+  machine,** before downloading anything: on a Mac without a Neural
+  Engine (an Intel Mac), when the config's `compute_units` for the model
+  isn't `cpu_and_ne`, or with a sidekickd built without Core ML. Its
+  decoder runs only on the Neural Engine, and it has no other build to
+  fetch. The daemon skips such a model for the same reason, which
+  `/health` lists. Encoders, classifiers and ONNX builds aren't affected:
+  an Intel Mac serves Core ML builds on its CPU and GPU.
 
 ### Installing a published build by hand
 
