@@ -95,7 +95,8 @@ curl -s localhost:8790/health | jq
 
 On Linux, build with `--features onnx` only. A source build serving ONNX
 models needs the pinned ONNX Runtime: `tools/fetch_onnxruntime.sh <dir>`
-fetches and checks it, and `onnx_runtime` in the config (or
+fetches and checks it and prints the library's path (its header says
+where the runtime comes from), and `onnx_runtime` in the config (or
 `ORT_DYLIB_PATH`) points at it.
 
 Building the Foundation Models shim needs Xcode 26.4 or later, and Xcode
