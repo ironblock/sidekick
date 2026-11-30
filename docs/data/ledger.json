@@ -4647,6 +4647,171 @@
    "note": "Converted before the ledger existed: the converter's commit, Python version, OS and machine weren't recorded."
   },
   {
+   "id": "nli-minilm2-l6-h768-ane/coreml/fp16/b76b2af11d67",
+   "model": "nli-minilm2-l6-h768-ane",
+   "source": "cross-encoder/nli-MiniLM2-L6-H768@b95119ce93d3e065de6214e38cd4a97b0f2f2c6d",
+   "backend": "coreml",
+   "variant": "fp16",
+   "quantization": "fp16",
+   "buckets": [
+    128,
+    256,
+    512
+   ],
+   "chunks": 1,
+   "max_seq_len": 512,
+   "layout": "shared",
+   "digest": "b76b2af11d673dc7a685c685a8d8efe48ba35f2fc89b3d53718709903487b1c9",
+   "fingerprint": "a7b11878be9a",
+   "produced": {
+    "converter": "tools/convert_nli.py",
+    "converter_commit": "82fff17c5a655dc79b61baa2aa589f0abe24c73b",
+    "coremltools": "9.0",
+    "torch": "2.13.0",
+    "python": "3.12.13",
+    "os": "macOS 27.0 (26A428)",
+    "xcode": "27.2 (27B52)",
+    "chip": "Apple M1 Max",
+    "date": "2026-11-30"
+   },
+   "files": [
+    {
+     "sha256": "6d52440f6ddf3cd2e1387621cb5dbc8d4c794a3877da247359231804eb92492b",
+     "size": 3821,
+     "paths": [
+      "classifier.toml"
+     ]
+    },
+    {
+     "sha256": "c1b512acfb47f84aa78588b4bfae3d1dbd96a0c0f060258b5e0e7b1f399c4d2a",
+     "size": 243,
+     "paths": [
+      "model_128.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "42af64acbbf3d593c7a8145098d67dea1a4406460ee90e761a66e73da706e098",
+     "size": 405,
+     "paths": [
+      "model_128.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "14bedc4a00174e20f7e8a4f587977c7ba1e4d08baf2593d52f5cd6066ba1b938",
+     "size": 2399,
+     "paths": [
+      "model_128.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "7fb4ece17a396c370556ac48ccd1f18a38d40883ab142561ec0f4763e99cacbc",
+     "size": 105713,
+     "paths": [
+      "model_128.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "448fc1e273d5502b5cdadd6d7be07d9ca5a711388189a497ec8b95ef15e40a22",
+     "size": 166209856,
+     "paths": [
+      "model_128.mlmodelc/weights/weight.bin",
+      "model_256.mlmodelc/weights/weight.bin",
+      "model_512.mlmodelc/weights/weight.bin"
+     ]
+    },
+    {
+     "sha256": "4770e58f2aeb2aee710478e597d64c468bbd1dc80425fa36f6f0522019f8f67a",
+     "size": 243,
+     "paths": [
+      "model_256.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "1588ce55d3ba296ecf307c3d477855309ac62536ca4e4a21c7ad8c096736b5e9",
+     "size": 405,
+     "paths": [
+      "model_256.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "fc053d4b58b03a16e40a86a2ffc88bc72f1c7fba0398e887843d2cb24e63204e",
+     "size": 2427,
+     "paths": [
+      "model_256.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "18feb8a0cef67c710546bdbd563c35504e40d44d54b3ee8e515df557f95c0606",
+     "size": 116974,
+     "paths": [
+      "model_256.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "3a16bb09725f9f3b918472a972c8a82ec61cdcd3767a77d6ca84fe24163a6ce1",
+     "size": 243,
+     "paths": [
+      "model_512.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "e593def5f622e019960c63d6b07d5c94de099010a89ef7b61f06ec3161906824",
+     "size": 405,
+     "paths": [
+      "model_512.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "b4b6008e0b5122c954b307a0f7cf7394adbad3517db6a88feacde70d8a6e648a",
+     "size": 2428,
+     "paths": [
+      "model_512.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "67527f8337b7b2f41a47e1d3a72ff1f265a8b25eb0701e1ce357a551a71567a1",
+     "size": 131904,
+     "paths": [
+      "model_512.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "7b62d797c95d1563d3467f48daad0eca3e150f2d587e7e687b557c9ef1b25473",
+     "size": 3558647,
+     "paths": [
+      "tokenizer.json"
+     ]
+    }
+   ],
+   "grades": [
+    {
+     "path": "coreml-ane",
+     "chip": "Apple M1 Max",
+     "os": "macOS 27.0 (26A428)",
+     "grade": "B",
+     "report": "coreml-arm64-nli-minilm2-l6-h768-ane-shared.json"
+    },
+    {
+     "path": "coreml-gpu",
+     "chip": "Apple M1 Max",
+     "os": "macOS 27.0 (26A428)",
+     "grade": "A",
+     "report": "coreml-arm64-nli-minilm2-l6-h768-ane-shared.json"
+    },
+    {
+     "path": "coreml-cpu",
+     "chip": "Apple M1 Max",
+     "os": "macOS 27.0 (26A428)",
+     "grade": "C",
+     "report": "coreml-arm64-nli-minilm2-l6-h768-ane-shared.json"
+    }
+   ],
+   "published": [],
+   "recorded": "2026-11-30",
+   "evidence": "hashed",
+   "note": "Converted afresh for publishing, at the pinned revision with the committed manifest, from the HF cache snapshot. Shared weights (D49): the three buckets hold one weights file. Every converter gate passed, the shared-weights gates included: each compiled weights file byte-identical to the union file, and every program's outputs bit-identical to the separate build on CPU, GPU and ANE. The .mlpackage sources were kept (--keep-packages). Replaces the October build, eaddcfd7f732, recorded before the ledger existed; this build grades the same on every path."
+  },
+  {
    "id": "nli-minilm2-l6-h768-ane/coreml/fp16/eaddcfd7f732",
    "model": "nli-minilm2-l6-h768-ane",
    "source": "cross-encoder/nli-MiniLM2-L6-H768@b95119ce93d3e065de6214e38cd4a97b0f2f2c6d",

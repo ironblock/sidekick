@@ -1,6 +1,6 @@
 {
  "sidekick": "0.17.0",
- "as_of": "2026-10-23",
+ "as_of": "2026-11-30",
  "grades": {
   "cosine": {
    "A": 0.9999,
@@ -8922,9 +8922,9 @@
    "chip": "Apple M1 Max",
    "os": "macOS 27.0",
    "runtime": "Core ML",
-   "sidekick": "0.8.0+ with the nli format (commit e42158b)",
+   "sidekick": "0.17.0 (commit 82fff17)",
    "threads": null,
-   "date": "2026-10-12",
+   "date": "2026-11-30",
    "served": true,
    "grade": "B",
    "error_kind": "dp",
@@ -8939,7 +8939,7 @@
    "bias": null,
    "rank_flips": 0,
    "matryoshka": null,
-   "ms": 2.3,
+   "ms": 2.2,
    "ms_source": "grading: median per input over the corpus",
    "ms_idle": false,
    "ms_tokens": null,
@@ -8955,7 +8955,7 @@
    "machine_measured": null,
    "max_seq_len": 512,
    "note": "p99 2.56× its fp16 ceiling (C on that scale)",
-   "source": "coreml-arm64-nli-minilm2-l6-h768-ane.json"
+   "source": "coreml-arm64-nli-minilm2-l6-h768-ane-shared.json"
   },
   {
    "model": "nli-minilm2-l6-h768-ane",
@@ -8969,9 +8969,9 @@
    "chip": "Apple M1 Max",
    "os": "macOS 27.0",
    "runtime": "Core ML",
-   "sidekick": "0.8.0+ with the nli format (commit e42158b)",
+   "sidekick": "0.17.0 (commit 82fff17)",
    "threads": null,
-   "date": "2026-10-12",
+   "date": "2026-11-30",
    "served": false,
    "grade": "A",
    "error_kind": "dp",
@@ -9002,7 +9002,7 @@
    "machine_measured": null,
    "max_seq_len": 512,
    "note": "p99 1.2× its fp16 ceiling (A on that scale)",
-   "source": "coreml-arm64-nli-minilm2-l6-h768-ane.json"
+   "source": "coreml-arm64-nli-minilm2-l6-h768-ane-shared.json"
   },
   {
    "model": "nli-minilm2-l6-h768-ane",
@@ -9016,9 +9016,9 @@
    "chip": "Apple M1 Max",
    "os": "macOS 27.0",
    "runtime": "Core ML",
-   "sidekick": "0.8.0+ with the nli format (commit e42158b)",
+   "sidekick": "0.17.0 (commit 82fff17)",
    "threads": null,
-   "date": "2026-10-12",
+   "date": "2026-11-30",
    "served": false,
    "grade": "C",
    "error_kind": "dp",
@@ -9033,7 +9033,7 @@
    "bias": null,
    "rank_flips": 0,
    "matryoshka": null,
-   "ms": 7.5,
+   "ms": 7.4,
    "ms_source": "grading: median per input over the corpus",
    "ms_idle": false,
    "ms_tokens": null,
@@ -9049,7 +9049,7 @@
    "machine_measured": null,
    "max_seq_len": 512,
    "note": "p99 10.95× its fp16 ceiling (D on that scale)",
-   "source": "coreml-arm64-nli-minilm2-l6-h768-ane.json"
+   "source": "coreml-arm64-nli-minilm2-l6-h768-ane-shared.json"
   },
   {
    "model": "nli-minilm2-l6-h768-ane",
