@@ -96,7 +96,8 @@ holds the scores below with their intervals.
 | K2-Horizon-0.9B | [IFM/K2-Horizon-0.9B](https://huggingface.co/IFM/K2-Horizon-0.9B) `7c75f2f` | its repository's own PyTorch code (transformers 5.20.2, torch 2.14.1, MPS, bf16) behind `tools/chat_bench/serve_ref.py` | prompt-only |
 | MiniCPM5-1B, guided | as above | `serve_ref.py` on MLX, every token masked to the schema's grammar by llguidance 1.9.1 | guided, with a prompt-only control on the same server |
 | LFM3-1.7B | [LiquidAI/LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) `ac2586a` | its repository's own PyTorch code (transformers 5.20.2, torch 2.14.1, MPS, bf16) behind `serve_ref.py`; thinking off (`enable_thinking: false`), on, and on capped at 512 tokens | prompt-only, and guided (llguidance) with thinking off and on |
-| MiniCPM5-2B on PyTorch | as above | `serve_ref.py` on PyTorch (MPS, bf16), the same stack as LFM3-1.7B; `enable_thinking: false` | prompt-only and guided: the like-for-like control for the LFM3 rows |
+| MiniCPM5-2B on PyTorch | as above | `serve_ref.py` on PyTorch (MPS, bf16), the same stack as LFM3-1.7B; `enable_thinking: false` | prompt-only and guided: the like-for-like control for the LFM3 and Aion rows |
+| Aion-1.0-Instruct-2.3B | [microsoft/Aion-1.0-Instruct-2.3B](https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B) `28902cb` | its repository's own PyTorch code (transformers 5.20.2, torch 2.14.1, MPS, bf16) behind `serve_ref.py`; `current_date: 2026-11-18` | prompt-only, and guided (llguidance) |
 
 K2-Horizon is a reasoning model with no non-thinking mode: its chat template
 always opens a thinking block, and its card recommends high effort with
@@ -120,6 +121,16 @@ K2-Horizon). With thinking off it sometimes thinks anyway, without an
 opening tag: a draft, a `</think>`, then the answer again (26 of 400
 replies). The scorer takes a reply's answer from after its last closing
 tag, as a reasoning parser would.
+
+Aion-1.0-Instruct-2.3B has no thinking mode. Its chat template opens every
+system prompt with a model identity, a knowledge cutoff and today's date.
+Its rows keep the identity and cutoff as shipped and pin `current_date` to
+the model's release date, 2026-11-18, so every run sends the same prompt;
+every date the extraction items ask for carries its year in the text, so
+the pinned date sets no expected answer. Its rows were measured in November
+2026 on the same Mac and macOS, from sidekick 0.17.0, on the same PyTorch
+stack as the MiniCPM5-2B controls. No reply contained a control token or
+the template's identity line, and none reached its token limit.
 
 Decoding is greedy for every open model. Foundation Models gets
 `temperature: 0`. mlx_lm.server reuses a cached prompt prefix between
@@ -148,6 +159,7 @@ for adding that run.
 | LFM3-1.7B, thinking off | 41 (37–45) | 0.83 (0.82–0.85) | 46 (35–57) | 49 (38–60) |
 | LFM3-1.7B, thinking on | 44 (41–48) | 0.84 (0.83–0.85) | 100 (100–100) | 100 (100–100) |
 | LFM3-1.7B, thinking capped at 512 tokens | 45 (42–49) | 0.84 (0.83–0.86) | 96 (91–100) | 96 (91–100) |
+| Aion-1.0-Instruct-2.3B | 36 (31–41) | 0.80 (0.78–0.82) | 68 (57–78) | 76 (66–85) |
 | SmolLM3-3B, no-think | 37 (33–41) | 0.84 (0.82–0.85) | 36 (26–48) | 42 (31–54) |
 | K2-Horizon-0.9B, empty thinking block | 41 (35–46) | 0.81 (0.79–0.84) | 85 (77–92) | 89 (82–95) |
 | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | 41 (35–46) | 0.81 (0.79–0.84) | 81 (72–89) | 88 (80–94) |
@@ -173,6 +185,8 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | LFM3-1.7B, thinking on | 89 (85–93) | 92 (88–96) | 91 (86–95) | 98 (94–100) | 100 (100–100) | 0 (0–0) |
 | LFM3-1.7B, thinking on, guided JSON (llguidance) | 89 (85–93) | 92 (88–96) | 91 (86–95) | 98 (94–100) | 100 (100–100) | 0 (0–0) |
 | LFM3-1.7B, thinking capped at 512 tokens | 92 (89–95) | 94 (89–97) | 94 (90–97) | 99 (96–100) | 99 (96–100) | 1 (0–3) |
+| Aion-1.0-Instruct-2.3B | 46 (38–55) | 54 (44–64) | 45 (36–54) | 56 (45–66) | 14 (6–21) | 67 (61–74) |
+| Aion-1.0-Instruct-2.3B, guided JSON (llguidance) | 62 (56–67) | 56 (49–62) | 80 (73–86) | 70 (60–80) | 100 (100–100) | 0 (0–0) |
 | SmolLM3-3B, no-think | 72 (64–79) | 84 (76–92) | 66 (58–74) | 85 (78–92) | 90 (82–96) | 7 (2–13) |
 | K2-Horizon-0.9B, empty thinking block | 56 (47–65) | 57 (47–66) | 59 (50–69) | 61 (51–71) | 14 (6–21) | 65 (57–72) |
 | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | 57 (48–65) | 58 (49–68) | 60 (50–69) | 64 (54–74) | 12 (5–20) | 65 (58–72) |
@@ -190,6 +204,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | LFM3-1.7B, thinking off | 45 (41–49) | 59 (55–63) | 71 (67–74) | 68 (57–78) |
 | LFM3-1.7B, thinking on | 66 (62–70) | 75 (71–79) | 95 (93–97) | 91 (85–98) |
 | LFM3-1.7B, thinking capped at 512 tokens | 65 (61–69) | 76 (72–80) | 94 (92–97) | 62 (52–72) |
+| Aion-1.0-Instruct-2.3B | 51 (46–55) | 66 (61–71) | 84 (79–88) | 75 (65–84) |
 | SmolLM3-3B, no-think | 55 (51–61) | 59 (53–65) | 96 (94–98) | 52 (41–64) |
 | K2-Horizon-0.9B, empty thinking block | 55 (49–60) | 63 (57–69) | 91 (85–95) | 65 (54–75) |
 | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | 55 (49–60) | 63 (57–70) | 91 (86–95) | 65 (54–75) |
@@ -214,6 +229,8 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | LFM3-1.7B, thinking on | 93 (87–98) | 95 (91–99) | 84 (73–94) | 81 (72–90) | 94 (88–99) | 94 (88–99) | 6 (1–12) |
 | LFM3-1.7B, thinking on, guided JSON (llguidance) | 92 (87–98) | 95 (91–98) | 84 (73–94) | 80 (71–89) | 94 (88–99) | 94 (88–99) | 6 (1–12) |
 | LFM3-1.7B, thinking capped at 512 tokens | 96 (92–99) | 97 (94–99) | 44 (30–57) | 70 (60–80) | 95 (90–99) | 81 (72–89) | 2 (0–6) |
+| Aion-1.0-Instruct-2.3B | 84 (80–88) | 83 (79–87) | 49 (36–64) | 29 (19–39) | 86 (78–94) | 100 (100–100) | 0 (0–0) |
+| Aion-1.0-Instruct-2.3B, guided JSON (llguidance) | 83 (79–87) | 82 (77–86) | 56 (41–72) | 31 (21–41) | 100 (100–100) | 100 (100–100) | 0 (0–0) |
 | SmolLM3-3B, no-think | 92 (88–96) | 94 (90–97) | 46 (29–66) | 59 (48–70) | 86 (79–94) | 0 (0–0) | 2 (0–6) |
 | K2-Horizon-0.9B, empty thinking block | 96 (94–98) | 96 (94–98) | 23 (12–37) | 54 (42–65) | 88 (80–94) | 100 (100–100) | 0 (0–0) |
 | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | 96 (94–98) | 96 (94–98) | 22 (11–35) | 52 (41–64) | 86 (79–94) | 100 (100–100) | 0 (0–0) |
@@ -231,6 +248,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | LFM3-1.7B, thinking off | 80 (70–89) | 83 (75–91) | 69 (52–86) |
 | LFM3-1.7B, thinking on | 99 (96–100) | 99 (97–100) | 93 (83–100) |
 | LFM3-1.7B, thinking capped at 512 tokens | 98 (94–100) | 98 (95–100) | 93 (83–100) |
+| Aion-1.0-Instruct-2.3B | 90 (82–96) | 92 (86–97) | 76 (59–90) |
 | SmolLM3-3B, no-think | 70 (60–80) | 75 (66–84) | 48 (31–66) |
 | K2-Horizon-0.9B, empty thinking block | 80 (71–89) | 83 (76–90) | 59 (41–76) |
 | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | 88 (80–94) | 89 (83–95) | 66 (48–83) |
@@ -239,20 +257,20 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 
 **Instruction following by check**
 
-| Check | Foundation Models, guided JSON | MiniCPM5-1B | MiniCPM5-2B | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | LFM3-1.7B, thinking off | LFM3-1.7B, thinking on | LFM3-1.7B, thinking capped at 512 tokens | SmolLM3-3B, no-think | K2-Horizon-0.9B, empty thinking block | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | K2-Horizon-0.9B, high effort, thinking capped at 512 tokens | SmolLM2-360M-Instruct |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `answer_only` | 100 (n=17) | 94 (n=17) | 100 (n=17) | 100 (n=17) | 94 (n=17) | 100 (n=17) | 100 (n=17) | 59 (n=17) | 100 (n=17) | 100 (n=17) | 100 (n=17) | 88 (n=17) |
-| `answer_only_number` | 100 (n=8) | 100 (n=8) | 100 (n=8) | 100 (n=8) | 38 (n=8) | 88 (n=8) | 88 (n=8) | 25 (n=8) | 50 (n=8) | 75 (n=8) | 100 (n=8) | 62 (n=8) |
-| `bullet_count` | 100 (n=7) | 86 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 86 (n=7) |
-| `ends_with` | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 33 (n=3) |
-| `forbidden_words` | 100 (n=4) | 75 (n=4) | 100 (n=4) | 100 (n=4) | 75 (n=4) | 100 (n=4) | 100 (n=4) | 50 (n=4) | 75 (n=4) | 75 (n=4) | 100 (n=4) | 0 (n=4) |
-| `language` | 100 (n=18) | 89 (n=18) | 94 (n=18) | 94 (n=18) | 89 (n=18) | 100 (n=18) | 100 (n=18) | 94 (n=18) | 89 (n=18) | 89 (n=18) | 100 (n=18) | 83 (n=18) |
-| `lowercase` | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 0 (n=4) |
-| `max_chars` | 67 (n=3) | 67 (n=3) | 67 (n=3) | 67 (n=3) | 67 (n=3) | 100 (n=3) | 100 (n=3) | 67 (n=3) | 33 (n=3) | 67 (n=3) | 33 (n=3) | 67 (n=3) |
-| `max_sentences` | 100 (n=8) | 88 (n=8) | 100 (n=8) | 100 (n=8) | 88 (n=8) | 100 (n=8) | 100 (n=8) | 75 (n=8) | 75 (n=8) | 100 (n=8) | 100 (n=8) | 75 (n=8) |
-| `max_words` | 93 (n=15) | 73 (n=15) | 100 (n=15) | 100 (n=15) | 67 (n=15) | 100 (n=15) | 93 (n=15) | 67 (n=15) | 67 (n=15) | 73 (n=15) | 87 (n=15) | 53 (n=15) |
-| `single_line` | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) |
-| `starts_with` | 75 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 75 (n=4) |
+| Check | Foundation Models, guided JSON | MiniCPM5-1B | MiniCPM5-2B | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | LFM3-1.7B, thinking off | LFM3-1.7B, thinking on | LFM3-1.7B, thinking capped at 512 tokens | Aion-1.0-Instruct-2.3B | SmolLM3-3B, no-think | K2-Horizon-0.9B, empty thinking block | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | K2-Horizon-0.9B, high effort, thinking capped at 512 tokens | SmolLM2-360M-Instruct |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `answer_only` | 100 (n=17) | 94 (n=17) | 100 (n=17) | 100 (n=17) | 94 (n=17) | 100 (n=17) | 100 (n=17) | 94 (n=17) | 59 (n=17) | 100 (n=17) | 100 (n=17) | 100 (n=17) | 88 (n=17) |
+| `answer_only_number` | 100 (n=8) | 100 (n=8) | 100 (n=8) | 100 (n=8) | 38 (n=8) | 88 (n=8) | 88 (n=8) | 100 (n=8) | 25 (n=8) | 50 (n=8) | 75 (n=8) | 100 (n=8) | 62 (n=8) |
+| `bullet_count` | 100 (n=7) | 86 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 100 (n=7) | 86 (n=7) |
+| `ends_with` | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 100 (n=3) | 33 (n=3) |
+| `forbidden_words` | 100 (n=4) | 75 (n=4) | 100 (n=4) | 100 (n=4) | 75 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 50 (n=4) | 75 (n=4) | 75 (n=4) | 100 (n=4) | 0 (n=4) |
+| `language` | 100 (n=18) | 89 (n=18) | 94 (n=18) | 94 (n=18) | 89 (n=18) | 100 (n=18) | 100 (n=18) | 94 (n=18) | 94 (n=18) | 89 (n=18) | 89 (n=18) | 100 (n=18) | 83 (n=18) |
+| `lowercase` | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 0 (n=4) |
+| `max_chars` | 67 (n=3) | 67 (n=3) | 67 (n=3) | 67 (n=3) | 67 (n=3) | 100 (n=3) | 100 (n=3) | 67 (n=3) | 67 (n=3) | 33 (n=3) | 67 (n=3) | 33 (n=3) | 67 (n=3) |
+| `max_sentences` | 100 (n=8) | 88 (n=8) | 100 (n=8) | 100 (n=8) | 88 (n=8) | 100 (n=8) | 100 (n=8) | 100 (n=8) | 75 (n=8) | 75 (n=8) | 100 (n=8) | 100 (n=8) | 75 (n=8) |
+| `max_words` | 93 (n=15) | 73 (n=15) | 100 (n=15) | 100 (n=15) | 67 (n=15) | 100 (n=15) | 93 (n=15) | 67 (n=15) | 67 (n=15) | 67 (n=15) | 73 (n=15) | 87 (n=15) | 53 (n=15) |
+| `single_line` | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) |
+| `starts_with` | 75 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 100 (n=4) | 75 (n=4) |
 
 **Refused by guardrails** (% of requests; a refusal scores zero above)
 
@@ -272,6 +290,8 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | LFM3-1.7B, thinking on | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
 | LFM3-1.7B, thinking on, guided JSON (llguidance) | – | 0 (0–0) | – | 0 (0–0) | – |
 | LFM3-1.7B, thinking capped at 512 tokens | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
+| Aion-1.0-Instruct-2.3B | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
+| Aion-1.0-Instruct-2.3B, guided JSON (llguidance) | – | 0 (0–0) | – | 0 (0–0) | – |
 | SmolLM3-3B, no-think | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
 | K2-Horizon-0.9B, empty thinking block | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
 | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
@@ -298,6 +318,8 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | LFM3-1.7B, thinking on | -3 (-8 to +1) | +18 (+11 to +27) | +9 (+4 to +15) | +28 (+19 to +36) | +2 (-2 to +8) |
 | LFM3-1.7B, thinking on, guided JSON (llguidance) | – | +18 (+11 to +27) | – | +28 (+19 to +36) | – |
 | LFM3-1.7B, thinking capped at 512 tokens | -3 (-7 to +2) | +21 (+14 to +29) | +8 (+3 to +14) | +31 (+24 to +37) | +1 (-2 to +6) |
+| Aion-1.0-Instruct-2.3B | -12 (-17 to -7) | -25 (-37 to -12) | -6 (-11 to -0) | +20 (+14 to +25) | -6 (-12 to +0) |
+| Aion-1.0-Instruct-2.3B, guided JSON (llguidance) | – | -9 (-18 to -0) | – | +19 (+12 to +24) | – |
 | SmolLM3-3B, no-think | -11 (-15 to -6) | +1 (-7 to +10) | -1 (-8 to +6) | +28 (+21 to +34) | -26 (-36 to -16) |
 | K2-Horizon-0.9B, empty thinking block | -7 (-13 to -1) | -16 (-27 to -2) | -2 (-9 to +5) | +31 (+26 to +36) | -16 (-25 to -8) |
 | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | -7 (-13 to -2) | -14 (-26 to -2) | -2 (-9 to +5) | +31 (+26 to +36) | -9 (-18 to -1) |
@@ -314,6 +336,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) − MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | +1 (+0 to +2) | +2 (+0 to +6) | +0 (+0 to +0) | +0 (+0 to +0) |
 | LFM3-1.7B, thinking off, guided JSON (llguidance) − LFM3-1.7B, thinking off | +1 (-2 to +5) | +19 (+11 to +28) | +5 (+1 to +10) | +9 (+2 to +15) |
 | LFM3-1.7B, thinking on, guided JSON (llguidance) − LFM3-1.7B, thinking on | +0 (+0 to +0) | +0 (+0 to +0) | -0 (-1 to +0) | +0 (+0 to +0) |
+| Aion-1.0-Instruct-2.3B, guided JSON (llguidance) − Aion-1.0-Instruct-2.3B | +15 (+7 to +24) | +86 (+79 to +94) | -1 (-4 to +1) | +14 (+6 to +22) |
 
 **Latency** (median time to the first answer token / median total, seconds; mean output tokens, thinking included; decode rate is the median of (tokens − 1) / (total − first token))
 
@@ -333,6 +356,8 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | LFM3-1.7B, thinking on | 37.02 / 37.26; 1403 tok, 1395 thinking | 16.03 / 16.34; 738 tok, 726 thinking | 40.59 / 40.91; 1626 tok, 1614 thinking | 27.93 / 29.73; 1484 tok, 1425 thinking | 8.85 / 10.35; 495 tok, 466 thinking | 37 |
 | LFM3-1.7B, thinking on, guided JSON (llguidance) | – | 15.91 / 16.18; 738 tok, 726 thinking | – | 28.06 / 29.77; 1485 tok, 1425 thinking | – | 36 |
 | LFM3-1.7B, thinking capped at 512 tokens | 14.06 / 14.26; 520 tok, 512 thinking | 14.13 / 14.48; 466 tok, 454 thinking | 14.08 / 14.41; 524 tok, 512 thinking | 14.20 / 16.02; 601 tok, 501 thinking | 8.71 / 10.20; 355 tok, 326 thinking | 37 |
+| Aion-1.0-Instruct-2.3B | 0.35 / 0.62; 8 tok | 0.41 / 0.88; 15 tok | 0.32 / 0.59; 9 tok | 0.40 / 2.09; 59 tok | 0.17 / 0.58; 24 tok | 30 |
+| Aion-1.0-Instruct-2.3B, guided JSON (llguidance) | – | 0.41 / 0.79; 13 tok | – | 0.41 / 2.11; 58 tok | – | 32 |
 | SmolLM3-3B, no-think | 0.28 / 0.54; 12 tok | 0.27 / 0.42; 10 tok | 0.27 / 0.57; 18 tok | 0.23 / 1.69; 69 tok | 0.18 / 0.76; 41 tok | 45 |
 | K2-Horizon-0.9B, empty thinking block | 0.14 / 0.29; 7 tok | 0.19 / 0.57; 23 tok | 0.14 / 0.40; 14 tok | 0.18 / 1.45; 70 tok | 0.07 / 0.39; 30 tok | 48 |
 | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | 0.18 / 0.32; 9 tok, 1 thinking | 0.23 / 0.61; 38 tok, 1 thinking | 0.17 / 0.44; 17 tok, 1 thinking | 0.22 / 1.49; 72 tok, 1 thinking | 0.11 / 0.48; 46 tok, 12 thinking | 53 |
@@ -436,6 +461,35 @@ request.** Paired with MiniCPM5-2B on the same PyTorch stack:
   request instead of 10–41 s. Almost every request reaches the cap, and it then
   leaves fewer absent fields out (44%).
 
+**Aion-1.0-Instruct-2.3B is behind MiniCPM5-2B on titles, fixed-vocabulary
+tags and instructions, guided or not, and fills in absent fields.** Paired
+with MiniCPM5-2B on the same PyTorch stack:
+
+- It doesn't keep to the prompt's limits: 68% of titles in format (−33
+  points, −43 to −23; ROUGE-L −10, −15 to −6), most of the rest longer than
+  6 words or written as a sentence, and 10 of 15 `max_words` instruction
+  checks against 15 of 15. Instruction prompts pass all checks 90% of the
+  time (−8, −14 to −3), and 76% of answers are correct against 90%.
+- Prompt-only, it doesn't keep to a schema's enums: 67% of its
+  fixed-vocabulary tags are off the list (14% of replies schema-valid; F1
+  −30, −39 to −21), and 11 of 80 extraction replies are invalid (an `os` or
+  `payment_method` outside its enum, or `null` for a field the prompt says
+  to leave out). Constrained decoding makes every reply valid but leaves
+  it behind on tags: 62 F1 (−15 against MiniCPM5-2B guided, −23 to −8),
+  giving 2–3 tags a text where MiniCPM5-2B gives 1–2.
+- Its extraction field accuracy is 84% (−4, −10 to +2; guided 83%, −6, −12
+  to +1), but it fills in fields the text doesn't state (an in-person event
+  marked `online`, a guessed currency): 49% of absent fields left out
+  against 87%, and 29% of items exactly right against 55%.
+- It is ahead only on free-form tags: 51% concept recall (+18, +12 to +25),
+  in format as often.
+
+Its replies are longer for the same content: 8 title tokens on average
+against 4, and extraction JSON indented over several lines (59 tokens
+against 47). Its architecture is close to MiniCPM5-2B's (GQA, SiLU,
+RMSNorm), and at 2.29B parameters its weights are about the same size, so
+the gap is the model's, not something a conversion would change.
+
 **Latency.** Foundation Models starts a plain-text reply in 0.5–0.7 s and
 returns guided JSON whole in 1.0 s (tags) to 1.7 s (extraction). On the GPU
 under MLX, MiniCPM5-1B starts in 0.07–0.10 s and decodes at about 128
@@ -444,8 +498,9 @@ tokens/s, MiniCPM5-2B in 0.15–0.22 s at 56 tokens/s, SmolLM3-3B in
 beside a GPU model means the Neural Engine, where
 [#173](https://github.com/ironblock/sidekick/issues/173) measured
 MiniCPM5-1B at 29 tokens/s (fp16) and 54 tokens/s (int8). On PyTorch
-(MPS), MiniCPM5-2B decodes at 28 tokens/s and LFM3-1.7B at 33–37, so a
-reply that thinks for 1,000 tokens takes about 30 s there. Foundation Models'
+(MPS), MiniCPM5-2B decodes at 28 tokens/s, LFM3-1.7B at 33–37 and
+Aion-1.0-Instruct-2.3B at 30–32, so a reply that thinks for 1,000 tokens
+takes about 30 s there. Foundation Models'
 streamed decode rate isn't comparable: it streams in bursts.
 
 **Repeatability.** Two Foundation Models runs at temperature 0 gave
@@ -551,9 +606,9 @@ scorer compares with the first for repeatability.
   each at its best prompt.
 - **The open models ran on the GPU, in their reference stacks**, not
   through sidekick or on the Neural Engine. This measures the models, not a
-  conversion of them (#173's question). K2-Horizon and LFM3-1.7B ran on
-  PyTorch, slower than an MLX build would be, so their latency is an upper
-  bound.
+  conversion of them (#173's question). K2-Horizon, LFM3-1.7B and
+  Aion-1.0-Instruct-2.3B ran on PyTorch, slower than an MLX build would be,
+  so their latency is an upper bound.
 - **Latency is client-side over local HTTP**, with mlx_lm.server's prompt
   cache on. During the MiniCPM5-1B guided row and its control, another
   process took memory (free memory fell to 32%, 1 GB of swap); their
