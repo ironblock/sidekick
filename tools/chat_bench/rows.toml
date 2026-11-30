@@ -248,3 +248,34 @@ think_tags = ["<think>", "</think>"]
 reasoning_budget = 512
 extra_max_tokens = 520
 json = "prompt"
+
+# Aion-1.0-Instruct-2.3B against the same MiniCPM5-2B controls (the two
+# minicpm5-2b-torch rows above). Its architecture is in its repository's own
+# PyTorch code only, so it runs on serve_ref's torch backend (MPS, bf16). It has
+# no thinking mode. Its chat template writes a model identity, a knowledge
+# cutoff and today's date (`strftime_now`) into every system prompt; the rows
+# keep the template's identity and cutoff and pin `current_date` to the
+# model's release date, so every run sends the same prompt. Every date the
+# extraction items ask for carries its year in the text, so the pinned date
+# sets none of the expected answers.
+[[row]]
+id = "aion-1.0-2.3b"
+label = "Aion-1.0-Instruct-2.3B"
+server = "serve_ref"
+backend = "torch"
+repo = "microsoft/Aion-1.0-Instruct-2.3B"
+revision = "28902cbfd9f4e0347d6c853aa1301f5d559b2fc0"
+chat_template_args = { current_date = "2026-11-18" }
+json = "prompt"
+
+[[row]]
+id = "aion-1.0-2.3b-guided"
+label = "Aion-1.0-Instruct-2.3B, guided JSON (llguidance)"
+server = "serve_ref"
+backend = "torch"
+constrained = true
+repo = "microsoft/Aion-1.0-Instruct-2.3B"
+revision = "28902cbfd9f4e0347d6c853aa1301f5d559b2fc0"
+chat_template_args = { current_date = "2026-11-18" }
+json = "guided"
+families = ["tags_vocab", "extraction"]
