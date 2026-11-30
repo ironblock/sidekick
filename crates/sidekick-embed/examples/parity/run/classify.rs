@@ -4,8 +4,8 @@
 //! `classify_grade`.
 
 use super::{
-    bitwise_eq, cap_name, check_plans, paths_for, same_cases, spawn_worker, units, BucketInfo, BucketInvariance,
-    Options, PathCaps, Runtime, XorShift, DETERMINISM_CASES,
+    bitwise_eq, cap_name, check_plans, core_ml_runtime, not_graded, paths_for, same_cases, spawn_worker, units,
+    BucketInfo, BucketInvariance, NotGraded, Options, PathCaps, XorShift, DETERMINISM_CASES,
 };
 use crate::classify_grade::{
     delta_p, fmt, grade, BucketPair, ClassifyCaseResult, ClassifyGrade, ClassifyWorkerResult, Delta,
@@ -294,6 +294,10 @@ pub struct ClassifierReport {
     source: String,
     buckets: Vec<BucketInfo>,
     paths: Vec<ClassifyGrade>,
+    /// Paths asked for but deliberately not graded, with why: the ane path
+    /// of a model served off the Neural Engine (D56). Absent when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    not_graded: Vec<NotGraded>,
     crashed: Vec<(String, String)>,
     /// Largest |Δp| between two ANE processes.
     determinism: Option<Delta>,
@@ -318,8 +322,10 @@ pub fn grade_model(
     let gates = &expectations.classify_gates;
     let refs_dir = reference_dir(model, o.refs.as_deref());
     println!("\n=== {id} ({})", serde_json::to_value(m.task).ok()?.as_str()?);
-    // A classifier is Core ML's: cpu, gpu and ane.
-    let worker_paths = paths_for(o, Runtime::CoreMl { ane: super::has_ane() });
+    // A classifier is Core ML's: cpu, gpu, and ane where this Mac has one
+    // and the model is served there (D56).
+    let runtime = core_ml_runtime(o, m.compute_units);
+    let worker_paths = paths_for(o, runtime);
     if worker_paths.is_empty() {
         println!("  SKIPPED: none of --paths runs on this model");
         return None;
@@ -330,6 +336,7 @@ pub fn grade_model(
         source: String::new(),
         buckets: Vec::new(),
         paths: Vec::new(),
+        not_graded: not_graded(o, runtime),
         crashed: Vec::new(),
         determinism: None,
         bucket_coverage: None,
