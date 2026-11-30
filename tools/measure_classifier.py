@@ -24,6 +24,9 @@ reads the same reference files.
 Usage:
     python tools/measure_classifier.py <model-dir> --refs DIR [--paths ane,cpu,gpu] [--json FILE]
 
+By default every path is measured but the ANE of a model the manifest
+serves elsewhere (D56); `--paths` naming ane measures it anyway.
+
 Requires: coremltools, numpy, safetensors (arm64-native Python).
 """
 
@@ -82,11 +85,19 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("model_dir", type=Path)
     ap.add_argument("--refs", type=Path, required=True)
-    ap.add_argument("--paths", default="ane,cpu,gpu")
+    ap.add_argument("--paths", help="default: ane,cpu,gpu, without ane for a model the manifest serves off the "
+                                    "Neural Engine (D56: loading it there compiles it for the ANE, which leaves a "
+                                    "copy of its weights in a system cache no user can delete); naming ane measures "
+                                    "it anyway")
     ap.add_argument("--json", type=Path)
     args = ap.parse_args()
 
     man = tomllib.loads((args.model_dir / "classifier.toml").read_text())
+    if args.paths is None:
+        on_ane = man.get("compute_units", "cpu_and_ne") in ("cpu_and_ne", "all")
+        args.paths = "ane,cpu,gpu" if on_ane else "cpu,gpu"
+        if not on_ane:
+            print(f"ane: not measured (served on {man['compute_units']}, D56); --paths ane,cpu,gpu measures it")
     laya = man["classify"].get("format") == "laya"
     calibration = man["classify"].get("calibration", {})
     ref_dir = args.refs / man["id"]

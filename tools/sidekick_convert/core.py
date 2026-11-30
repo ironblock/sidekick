@@ -17,7 +17,8 @@ A converter builds a `Job` and hands it to `run()`. For every bucket, `run()`:
 6. with more than one bucket, re-exports every bucket against one union
    weights file (shared_weights.py, D49; `shared_weights=False` opts out),
    gated: the compiled weight files byte-identical, and every program's
-   outputs bit-identical to the separate build on CPU, GPU and ANE;
+   outputs bit-identical to the separate build on CPU, GPU and ANE (the
+   ANE only where the model is graded there, below);
 7. installs `model_{seq}.mlmodelc`, hard-linking identical weight files,
    and records in the installed manifest the compute plan each bucket was
    read with ([placement]), so the daemon can report placement without
@@ -46,6 +47,17 @@ composition, so one bucket proves it without doubling every conversion. It insta
 [chunking] table say so. Weights are shared per chunk: chunk k of every
 bucket shares one file, and no file spans chunks (D32 judges the whole
 file).
+
+A model the manifest serves off the Neural Engine (`compute_units`
+`cpu_and_gpu` or `cpu_only`) has nothing compiled for the ANE (D56): no
+gate loads a program there or reads its compute plan for it, no
+alternative ANE plan is recorded, and the shared-weights comparison skips
+the ANE. Each compile for the ANE leaves a copy of the program's weights in
+a system cache no user can delete. The report records the ANE path as not
+graded, with the reason (`ane_not_graded()`); `grade_unserved_ane`
+(`--grade-unserved-ane`) grades it anyway, for investigating ANE support.
+A model served on the ANE (`cpu_and_ne`, `all`, or no `compute_units`) is
+graded there as before.
 
 Two inputs are kept apart by type, so no recipe can mix them up:
 - `Calibration` decides rewrites (residual K, input rescales). It must never
@@ -243,6 +255,33 @@ class Job:
     format: str = "coreml"        # "onnx": one dynamic-shape model.onnx instead (onnx_export.py)
     onnx_weights: str = "fp32"    # "fp16": ONNX weights stored in fp16, computed in fp32
     keep_packages: Path = None    # keep the .mlpackage sources here (keep_package())
+    grade_unserved_ane: bool = False  # grade the ANE path of a model served elsewhere (D56; ane_not_graded())
+
+
+ANE_UNITS = ("CPU_AND_NE", "ALL")
+"""The Core ML compute units that include the Neural Engine: loading a
+program with either compiles it for the ANE."""
+
+
+def served_units(job):
+    """The compute units the job's model is served with (the gates'
+    `units()`, from its manifest); the ANE when the gates don't say."""
+    units = getattr(job.gates, "units", None) if job is not None else None
+    return units() if callable(units) else "CPU_AND_NE"
+
+
+def ane_not_graded(job):
+    """Why the job compiles nothing for the Neural Engine and grades no
+    ANE path (D56): its model is served off the ANE, and the job doesn't ask
+    for its ANE path anyway (`grade_unserved_ane`). None when the ANE path
+    is graded: the model is served there, or its units are unknown."""
+    if job is None or job.grade_unserved_ane:
+        return None
+    units = served_units(job)
+    if units in ANE_UNITS:
+        return None
+    return (f"not served on the Neural Engine (compute units {units}), so nothing is compiled for it and its "
+            "ANE path isn't graded (D56; --grade-unserved-ane grades it)")
 
 
 def trace_convert(wrapper, ports, seq, example, output):
@@ -335,12 +374,15 @@ def record_placement(manifest, plans, alternatives=None):
 
 def alternative_plans(job, compiled):
     """The bucket's compute plan for each of plan.ALTERNATIVE_UNITS it isn't
-    served with (D38): {units: summary}, unreadable ones left out."""
+    served with (D38): {units: summary}, unreadable ones left out. Reading
+    a plan compiles the program for those units, so the ANE's is left out
+    too for a model not graded there (D56)."""
     from . import plan
-    served = job.gates.units() if hasattr(job.gates, "units") else "CPU_AND_NE"
+    served = served_units(job)
+    skip_ane = ane_not_graded(job) is not None
     out = {}
     for units in plan.ALTERNATIVE_UNITS:
-        if units != served:
+        if units != served and not (skip_ane and units in ANE_UNITS):
             s = plan.report(compiled, units)
             if s is not None:
                 out[units] = s
@@ -426,6 +468,9 @@ def run(job, install_dir):
             raise SystemExit(f"--keep-packages {keep}: the directory isn't empty")
         keep.mkdir(parents=True, exist_ok=True)
     reports, bypassed, plans, alternatives = {}, [], {}, {}
+    not_graded = ane_not_graded(job)
+    if not_graded:
+        print(f"{job.name}: the Neural Engine path: {not_graded}", flush=True)
     cuts = _plan_chunks(job)
     share = job.shared_weights and len(job.buckets) > 1
     programs, gate_cases = {}, {}
@@ -475,6 +520,9 @@ def run(job, install_dir):
             programs[seq] = [shared_weights.Program(seq, None, compiled, pkg, tuple(p.name for p in job.ports),
                                                     job.output)]
             reports[seq] = report
+        if not_graded:
+            for report in reports.values():
+                report["ane_not_graded"] = not_graded
         if share:
             _share_weights(job, programs, gate_cases, work, reports)
         _install(job, programs, install_dir, chunked=bool(cuts))
@@ -503,9 +551,10 @@ def _share_weights(job, programs, gate_cases, work, reports):
     """Re-export every chunk's buckets against one weights file, gated
     (shared_weights.py, D49)."""
     ane_limited = getattr(job.gates, "plan_required", True)
+    units = shared_weights.compared_units(ane_not_graded(job) is None)
     try:
         r = shared_weights.share(job, programs, gate_cases, Path(work) / "shared", compile_mlmodelc, ane_limited,
-                                 log=lambda m: print(m, flush=True))
+                                 log=lambda m: print(m, flush=True), units=units)
     except shared_weights.ShareFailure as e:
         _gate(job, _raise, GateFailure(f"shared weights: {e}"))
         return

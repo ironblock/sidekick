@@ -25,6 +25,9 @@ The step is gated, and a bucket set that fails a gate is not installed:
   separate build's outputs bit for bit on the gate cases. Each comparison
   runs in a child process with a Core ML cache of its own, deleted when it
   exits, so the check doesn't leave a compiled copy of every bucket behind.
+  The ANE's compile isn't in that cache: it stays in a system cache no user
+  can delete, so a model not graded on the ANE (D56) is compared on
+  CPU_ONLY and CPU_AND_GPU only (`compared_units()`).
 A union file over the Neural Engine's per-program limit (D32) isn't an
 error: the ANE judges the whole file, so for a model served on the ANE that
 chunk keeps one file per bucket, and the converter says so.
@@ -60,6 +63,12 @@ import numpy as np
 UNITS = ("CPU_ONLY", "CPU_AND_GPU", "CPU_AND_NE")
 """The compute paths the re-exported programs must match the separate build
 on, bit for bit."""
+
+
+def compared_units(ane=True):
+    """UNITS, without the Neural Engine for a model not graded there (D56)."""
+    return UNITS if ane else tuple(u for u in UNITS if u != "CPU_AND_NE")
+
 
 WEIGHT_FILE = Path("weights") / "weight.bin"
 _TOOLS = Path(__file__).resolve().parents[1]
@@ -267,13 +276,14 @@ def _compare_child(spec_path, result_path):
     Path(result_path).write_text(json.dumps(result))
 
 
-def share(job, programs, cases, work, compile_mlmodelc, ane_limited, log=print):
+def share(job, programs, cases, work, compile_mlmodelc, ane_limited, log=print, units=UNITS):
     """The shared-weights step for a whole conversion. `programs` is
     {seq: [Program per chunk]}, `cases` {seq: gate cases}. Rewrites
     `programs` in place to the union builds where every gate passed, deletes
     the separate builds it replaces, and returns a report. `ane_limited`:
     the model is served on the ANE, so a union file must stay under
-    plan.MAX_ANE_PROGRAM_WEIGHT_BYTES. Raises ShareFailure."""
+    plan.MAX_ANE_PROGRAM_WEIGHT_BYTES. `units`: the compute paths the
+    outputs are compared on (compared_units()). Raises ShareFailure."""
     from .plan import MAX_ANE_PROGRAM_WEIGHT_BYTES
     seqs = sorted(programs)
     chunks = len(programs[seqs[0]])
@@ -309,14 +319,14 @@ def share(job, programs, cases, work, compile_mlmodelc, ane_limited, log=print):
         separate = programs[seq]
         union = [dataclasses.replace(p, compiled=unions[seq][k] or p.compiled) for k, p in enumerate(separate)]
         feeds = [c.feed(seq, job.ports) for c in cases[seq]]
-        for units in UNITS:
-            res = compare(separate, union, feeds, units, log)
-            report["identical"].setdefault(seq, {})[units] = res["identical"]
+        for path in units:
+            res = compare(separate, union, feeds, path, log)
+            report["identical"].setdefault(seq, {})[path] = res["identical"]
             if not res["identical"]:
-                raise ShareFailure(f"bucket {seq} [{units}]: the shared-weights build differs from the separate "
+                raise ShareFailure(f"bucket {seq} [{path}]: the shared-weights build differs from the separate "
                                    f"build ({res.get('first_difference')}); it must be bit-identical. Convert "
                                    "with --no-shared-weights to install separate files.")
-            log(f"bucket {seq} [{units}]: shared-weights build bit-identical to the separate build "
+            log(f"bucket {seq} [{path}]: shared-weights build bit-identical to the separate build "
                 f"({res['outputs']} outputs, {res['cases']} cases)")
         for k, p in enumerate(separate):
             if unions[seq][k] is not None:

@@ -11,7 +11,10 @@ checkpoint's own unpadded forward), and a Core ML phase, run on the compiled
 artifact:
 - the compute plan (plan.gate: ane_check's verdict, D24);
 - accuracy per compute path, with CPU_AND_NE being what sidekick serves and
-  CPU_ONLY a second, independent execution of the same graph;
+  CPU_ONLY a second, independent execution of the same graph (a classifier
+  is gated on the path its manifest serves; one served off the ANE isn't
+  loaded on the ANE at all, and its ANE path is reported as not graded,
+  D56);
 - pad invariance: the same input with random pad ids must give the same
   output, which catches a dropped attention mask (D25) or a mixer that reads
   pad states (D19);
@@ -27,7 +30,7 @@ import time
 import numpy as np
 
 from . import plan as _plan
-from .core import GateFailure, purge_coreml_cache
+from .core import ANE_UNITS, GateFailure, ane_not_graded, purge_coreml_cache
 from .metrics import activate, cosine, finite, largest, max_abs_diff, worst
 
 PATHS = {"CPU_AND_NE": "CPU_AND_NE", "CPU_ONLY": "CPU_ONLY"}
@@ -169,7 +172,9 @@ class ClassifierGates:
     `plan_required` makes the compute plan a gate (every heavy op and
     `plan_min_ane` of all ops on the ANE). Without it the plan is only
     reported, for a model served off the ANE; `paths()` builds the paths
-    from the manifest's served path."""
+    from the manifest's served path. For a model served off the ANE, a
+    CPU_AND_NE (or ALL) path is skipped and recorded as not graded unless
+    the job sets grade_unserved_ane (core.ane_not_graded, D56)."""
     fp32_tol: float = 1e-3
     activation: str = "softmax"
     margin: float = 0.05
@@ -247,7 +252,12 @@ class ClassifierGates:
         out = {"plan": _plan.gate(compiled, self.plan_min_ane) if self.plan_required
                else _plan.report(compiled, self.units())}
         padded = next((c for c in cases if c.n < seq), None)
+        not_graded = ane_not_graded(job)
         for path in tuple(self.gated_paths) + tuple(self.report_paths):
+            if not_graded and path in ANE_UNITS:
+                # loading it there would compile it for the ANE (D56)
+                out[path] = {"not_graded": not_graded}
+                continue
             m = _model(compiled, path)
             flips, ties, dps, dls = 0, 0, [], []
             for c in cases:
@@ -286,7 +296,9 @@ class ClassifierGates:
     def describe_coreml(self, r):
         lines = [_plan.describe(r["plan"])] if r.get("plan") else []
         for path in tuple(self.gated_paths) + tuple(self.report_paths):
-            if path in r:
+            if path in r and "not_graded" in r[path]:
+                lines.append(f"[{path}] not graded: {r[path]['not_graded']}")
+            elif path in r:
                 p = r[path]
                 lines.append(f"[{path}] n={p['n']} max |dp| {p['dp_max']:.4f} max |dlogit| {p['dlogit_max']:.3f} "
                              f"flips {p['flips']} near-ties {p['near_ties']}"
