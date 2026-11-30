@@ -465,14 +465,14 @@ request.** Paired with MiniCPM5-2B on the same PyTorch stack:
 tags and instructions, guided or not, and fills in absent fields.** Paired
 with MiniCPM5-2B on the same PyTorch stack:
 
-- It doesn't keep to the prompt's limits: 68% of titles in format (−33
-  points, −43 to −23; ROUGE-L −10, −15 to −6), most of the rest longer than
+- It doesn't keep to the prompt's limits: 68% of titles in format (−32
+  points, −42 to −22; ROUGE-L −10, −15 to −6), most of the rest longer than
   6 words or written as a sentence, and 10 of 15 `max_words` instruction
   checks against 15 of 15. Instruction prompts pass all checks 90% of the
-  time (−8, −14 to −3), and 76% of answers are correct against 90%.
+  time (−8, −14 to −2), and 76% of answers are correct against 90%.
 - Prompt-only, it doesn't keep to a schema's enums: 67% of its
   fixed-vocabulary tags are off the list (14% of replies schema-valid; F1
-  −30, −39 to −21), and 11 of 80 extraction replies are invalid (an `os` or
+  −30, −39 to −20), and 11 of 80 extraction replies are invalid (an `os` or
   `payment_method` outside its enum, or `null` for a field the prompt says
   to leave out). Constrained decoding makes every reply valid but leaves
   it behind on tags: 62 F1 (−15 against MiniCPM5-2B guided, −23 to −8),
@@ -481,14 +481,16 @@ with MiniCPM5-2B on the same PyTorch stack:
   to +1), but it fills in fields the text doesn't state (an in-person event
   marked `online`, a guessed currency): 49% of absent fields left out
   against 87%, and 29% of items exactly right against 55%.
-- It is ahead only on free-form tags: 51% concept recall (+18, +12 to +25),
+- It is ahead only on free-form tags: 51% concept recall (+18, +12 to +24),
   in format as often.
 
 Its replies are longer for the same content: 8 title tokens on average
 against 4, and extraction JSON indented over several lines (59 tokens
-against 47). Its architecture is close to MiniCPM5-2B's (GQA, SiLU,
-RMSNorm), and at 2.29B parameters its weights are about the same size, so
-the gap is the model's, not something a conversion would change.
+against 47). Both models ran on the same bf16 PyTorch stack with the same
+requests, so the gap is the model's, not something a conversion would
+change. It is not worth converting: at 2.29B parameters its weights are
+about MiniCPM5-2B's size, so it would take MiniCPM5-2B's place within the
+Neural Engine's weight budget without matching it.
 
 **Latency.** Foundation Models starts a plain-text reply in 0.5–0.7 s and
 returns guided JSON whole in 1.0 s (tags) to 1.7 s (extraction). On the GPU
