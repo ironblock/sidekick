@@ -2944,8 +2944,11 @@ libraries, with their licence and notices, out of sidekick's own v0.17.0
 release archives, which carry them unmodified, and checks both the archive
 and the library against pinned sha256s; its header records the upstream
 archives they came from. CI, source builds and later release archives get
-the runtime 0.17.0 ships, byte for byte, so no model's numbers move. A
-runtime with a maintained official source is a follow-up.
+the runtime 0.17.0 ships, byte for byte, so no model's numbers move. That
+makes the v0.17.0 release a dependency of every later build: its assets
+must not be deleted or replaced (re-running its release job would replace
+them), and the pins fail closed if they are. A runtime with a maintained
+official source is a follow-up.
 
 ## D41 — The nli format: NLI cross-encoders as zero-shot classifiers
 A natural-language-inference cross-encoder reads a (premise, hypothesis)

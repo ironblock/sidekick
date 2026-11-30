@@ -31,7 +31,9 @@
 # Developer ID signature. The sidekick archive is downloaded once into
 # <dest dir> and checked against its pinned sha256 (the GitHub release's
 # asset digest) before it is opened, and the extracted library against its
-# own pinned sha256, so every build gets the runtime 0.17.0 ships.
+# own pinned sha256, so every build gets the runtime 0.17.0 ships. Every
+# later build depends on the v0.17.0 release: never delete or replace its
+# assets (re-running its release job would), or this fetch fails closed.
 set -eu
 
 dest=${1:?usage: fetch_onnxruntime.sh <dest dir> [platform]}
@@ -85,7 +87,7 @@ name=onnxruntime-$platform-$VERSION
 archive=$dest/$release.tar.gz
 mkdir -p "$dest"
 if [ ! -f "$archive" ]; then
-    curl -fsSL -o "$archive.part" "https://github.com/ironblock/sidekick/releases/download/$tag/$release.tar.gz"
+    curl -fsSL --retry 3 -o "$archive.part" "https://github.com/ironblock/sidekick/releases/download/$tag/$release.tar.gz"
     mv "$archive.part" "$archive"
 fi
 check "$archive" "$archive_sha"
