@@ -613,8 +613,11 @@ class UnservedAneTest(unittest.TestCase):
         finally:
             model_card.INPUTS["ledger"], model_card.INPUTS["results"] = saved
 
+    # A GPU-served model whose committed build still has its ANE letter.
+    EXAMPLE = "nli-minilm2-l6-h768"
+
     def test_a_card_says_not_graded_and_links_why(self):
-        card = self.regraded_card("deberta-v3-large-zeroshot-v2.0-c")
+        card = self.regraded_card(self.EXAMPLE)
         self.assertIn("graded against the original model on every compute path it runs on but the Neural Engine, "
                       "where sidekick doesn't serve it.", card)
         self.assertIn("| Neural Engine not graded, GPU (default) A, CPU C |", card)
@@ -630,22 +633,27 @@ class UnservedAneTest(unittest.TestCase):
     def test_a_letter_for_the_same_files_wins(self):
         # The older report still in runs.toml: its letter stands, and the
         # card doesn't also say the path isn't graded.
-        card = self.regraded_card("deberta-v3-large-zeroshot-v2.0-c", keep_letter=True, keep_row=True)
+        card = self.regraded_card(self.EXAMPLE, keep_letter=True, keep_row=True)
         self.assertIn("| Neural Engine F, GPU (default) A, CPU C |", card)
         self.assertIn("on every compute path it runs on.", card)
         self.assertNotIn("not graded", card)
         # Another build's row in models.json is a letter on the card too: the
         # summary doesn't say the path is left out, though this build's own
         # row says it isn't graded.
-        card = self.regraded_card("deberta-v3-large-zeroshot-v2.0-c", keep_row=True)
+        card = self.regraded_card(self.EXAMPLE, keep_row=True)
         self.assertIn("on every compute path it runs on.", card)
         self.assertIn("| Neural Engine not graded, GPU (default) A, CPU C |", card)
 
-    def test_the_committed_cards_are_unchanged(self):
-        # No committed build records a not-graded path yet: its ANE letter stands.
-        card = model_card.render("deberta-v3-large-zeroshot-v2.0-c")[0]
+    def test_the_committed_cards(self):
+        # A build graded before D56, never regraded: its ANE letter stands.
+        card = model_card.render(self.EXAMPLE)[0]
         self.assertIn("Neural Engine F", card)
         self.assertNotIn("not graded", card)
+        # A build regraded under D56, its older report gone from runs.toml.
+        card = model_card.render("deberta-v3-large-zeroshot-v2.0-c",
+                                 build_ids=["deberta-v3-large-zeroshot-v2.0-c/coreml/fp16/3e623a8986cc"])[0]
+        self.assertIn("| Neural Engine not graded, GPU (default) A, CPU C |", card)
+        self.assertNotIn("Neural Engine F", card)
 
     def test_models_json_notes_the_missing_row(self):
         import models_table
@@ -681,7 +689,7 @@ class UnservedAneTest(unittest.TestCase):
     def test_the_release_gate_counts_what_d56_leaves_out(self):
         import argparse
         import release_gate
-        model = "deberta-v3-large-zeroshot-v2.0-c"
+        model = self.EXAMPLE
         with tempfile.TemporaryDirectory() as empty:
             def plan(paths, override=False):
                 args = argparse.Namespace(models_dir=[empty], refs=[], models=[model], paths=paths,

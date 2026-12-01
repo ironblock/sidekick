@@ -477,6 +477,232 @@
    "note": "Recorded from the SHA256SUMS and size listing of an archived copy of the build, not from a local directory; the local copy was deleted once the archive was verified. Converted before the ledger existed: the converter's commit, coremltools, Python version, OS and machine weren't recorded."
   },
   {
+   "id": "bge-m3-zeroshot-v2.0-c/coreml/fp16/d01a570475b9",
+   "model": "bge-m3-zeroshot-v2.0-c",
+   "source": "MoritzLaurer/bge-m3-zeroshot-v2.0-c@705510dfe0f35d223a4bf6f5d2695ec5fd162341",
+   "backend": "coreml",
+   "variant": "fp16",
+   "quantization": "fp16",
+   "buckets": [
+    128,
+    256,
+    512,
+    1024,
+    2048
+   ],
+   "chunks": 1,
+   "max_seq_len": 2048,
+   "layout": "shared",
+   "digest": "d01a570475b9a75618b2fa4e2a5c5696507fa5a4b5564c8857716e5d2caeb9f7",
+   "fingerprint": "9cb4dca08ea0",
+   "produced": {
+    "converter": "tools/convert_nli.py",
+    "converter_commit": "c6cde686f843b9cfc98a86d7f318bded96ad23c0",
+    "coremltools": "9.0",
+    "torch": "2.13.0",
+    "python": "3.12.13",
+    "os": "macOS 27.0 (26A428)",
+    "xcode": "27.2 (27B52)",
+    "chip": "Apple M1 Max",
+    "date": "2026-11-30"
+   },
+   "files": [
+    {
+     "sha256": "f3f96f79cde4e5ea96409398c3a99f901ab1690cf082ca367aa4e7a8e3561298",
+     "size": 3732,
+     "paths": [
+      "classifier.toml"
+     ]
+    },
+    {
+     "sha256": "5532c835510c454dfc3b181111d90f48ed9dfb85af05ddd9c427774894321013",
+     "size": 243,
+     "paths": [
+      "model_1024.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "3d3c6fd5b3df75a6319ff9c019cca8d5be69b1f0d6db412b6bd82d67eb404c1c",
+     "size": 405,
+     "paths": [
+      "model_1024.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "7c7db79a79850e3d1b58d25d68ef4686c9765d5697be3313eb7bc350d44d09e1",
+     "size": 2301,
+     "paths": [
+      "model_1024.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "2bef6adf95e34383ff1b171d35691b2b683b491a7c278679334aa27257fa3ec6",
+     "size": 302006,
+     "paths": [
+      "model_1024.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "ed9d4deccf526e972f5dcddce3ba81b46c31c4c84bce0d4d71a4b72dbf2135f0",
+     "size": 1135008832,
+     "paths": [
+      "model_1024.mlmodelc/weights/weight.bin",
+      "model_128.mlmodelc/weights/weight.bin",
+      "model_2048.mlmodelc/weights/weight.bin",
+      "model_256.mlmodelc/weights/weight.bin",
+      "model_512.mlmodelc/weights/weight.bin"
+     ]
+    },
+    {
+     "sha256": "01030ed512beadabe6ecacb6989248a1b3703a606fea0368c11696afdd89eac4",
+     "size": 243,
+     "paths": [
+      "model_128.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "1eefb13b1d170fa42617c8c53a2d68181a5f172a492803d98b8c95a49d39f9f5",
+     "size": 405,
+     "paths": [
+      "model_128.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "1b43aa7ab79339ec058aaf3ba540bce28a67441f2b03c681fd5c4ed4dd11ea8d",
+     "size": 2296,
+     "paths": [
+      "model_128.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "1cee852582b591badf88f1ec139d46434d83b41108fc0d7f99cde29487bf2e0c",
+     "size": 301290,
+     "paths": [
+      "model_128.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "b6872380eb6df4bfdd34b8ebaf8882e93641534c845bb578eea6823028c63b71",
+     "size": 243,
+     "paths": [
+      "model_2048.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "17782f6cca3d8911f091274e9cf4267d66d814e7336fce41a8d38393d7eb5d46",
+     "size": 405,
+     "paths": [
+      "model_2048.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "99ab778ca31c630d36a238bfdf6da9546a6a316d5a0be764c39cce533e0ba06d",
+     "size": 2301,
+     "paths": [
+      "model_2048.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "34c0f83c98130f1a19eb17beae9681df7c2afa7f4b59a5f8a8ef907839b75b27",
+     "size": 302006,
+     "paths": [
+      "model_2048.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "dfd240176a26be22cf435e2a8034fd7bd8facab988c0bc95a22d912e71aa6949",
+     "size": 243,
+     "paths": [
+      "model_256.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "55a7be28c7e73b85267217c07ac0099d9285cb3f55c4357b229f34a4e2f288c8",
+     "size": 405,
+     "paths": [
+      "model_256.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "bae861f11a7fd47b86a52736137092d4a079b1b177cb499371783e96db1d4a81",
+     "size": 2296,
+     "paths": [
+      "model_256.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "7bd9f92979344c100eae5499baa5a19d445ca04cba3ad05fc8e3451df0eb0fc6",
+     "size": 301292,
+     "paths": [
+      "model_256.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "d0aab861d43ebd0537f1c0e17dda9a237565c36b5b1741be88a97bc229820055",
+     "size": 243,
+     "paths": [
+      "model_512.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "a34e2ea29a30247fdd8be589b30cf1f068b803c1acce1067ef767c7ca3352188",
+     "size": 405,
+     "paths": [
+      "model_512.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "bd1d4b43c890407e6a71fe21e80409c2432b11bad3b6f4fef2be54a8ed765efc",
+     "size": 2296,
+     "paths": [
+      "model_512.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "818441d956e80b33fb63d75b18a2d30eea929363919538e4e99c8ea205df9200",
+     "size": 301292,
+     "paths": [
+      "model_512.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790",
+     "size": 17082821,
+     "paths": [
+      "tokenizer.json"
+     ]
+    }
+   ],
+   "grades": [
+    {
+     "path": "coreml-ane",
+     "chip": "Apple M1 Max",
+     "os": "macOS 27.0 (26A428)",
+     "grade": null,
+     "not_graded": "not graded: the model isn't served on the Neural Engine, and running it there, or reading its compute plan, would compile it for the ANE, whose cache no user can delete (D56); --grade-unserved-ane grades it",
+     "report": "coreml-arm64-bge-m3-zeroshot-v2.0-c-shared.json"
+    },
+    {
+     "path": "coreml-gpu",
+     "chip": "Apple M1 Max",
+     "os": "macOS 27.0 (26A428)",
+     "grade": "A",
+     "report": "coreml-arm64-bge-m3-zeroshot-v2.0-c-shared.json"
+    },
+    {
+     "path": "coreml-cpu",
+     "chip": "Apple M1 Max",
+     "os": "macOS 27.0 (26A428)",
+     "grade": "F",
+     "report": "coreml-arm64-bge-m3-zeroshot-v2.0-c-shared.json"
+    }
+   ],
+   "published": [],
+   "recorded": "2026-11-30",
+   "evidence": "hashed",
+   "note": "Converted afresh for publishing, at the pinned revision with the committed manifest, from the HF cache snapshot. Shared weights (D49): the five buckets hold one weights file. Every converter gate passed, the shared-weights gates included: each compiled weights file byte-identical to the union file, and every program's outputs bit-identical to the separate build on CPU and GPU. Served on the GPU, so under D56 nothing was compiled for the Neural Engine and its ANE path isn't graded. The .mlpackage sources were kept (--keep-packages). Replaces the October build, ed115f932671, recorded before the ledger existed; the GPU and CPU grades are the same."
+  },
+  {
    "id": "bge-m3-zeroshot-v2.0-c/coreml/fp16/ed115f932671",
    "model": "bge-m3-zeroshot-v2.0-c",
    "source": "MoritzLaurer/bge-m3-zeroshot-v2.0-c@705510dfe0f35d223a4bf6f5d2695ec5fd162341",
@@ -1509,6 +1735,172 @@
    "recorded": "2026-10-23",
    "evidence": "hashed",
    "note": "Converted before the ledger existed: the converter's commit, Python version, OS and machine weren't recorded."
+  },
+  {
+   "id": "deberta-v3-large-zeroshot-v2.0-c/coreml/fp16/3e623a8986cc",
+   "model": "deberta-v3-large-zeroshot-v2.0-c",
+   "source": "MoritzLaurer/deberta-v3-large-zeroshot-v2.0-c@b2730f16019076bb0009481121efbe4705e0e378",
+   "backend": "coreml",
+   "variant": "fp16",
+   "quantization": "fp16",
+   "buckets": [
+    128,
+    256,
+    512
+   ],
+   "chunks": 1,
+   "max_seq_len": 512,
+   "layout": "shared",
+   "digest": "3e623a8986ccae15741e01c00e2fcc8043e4f8f18aa7ae0b5c7609d572d05ebc",
+   "fingerprint": "8908777462ae",
+   "produced": {
+    "converter": "tools/convert_nli.py",
+    "converter_commit": "c6cde686f843b9cfc98a86d7f318bded96ad23c0",
+    "coremltools": "9.0",
+    "torch": "2.13.0",
+    "python": "3.12.13",
+    "os": "macOS 27.0 (26A428)",
+    "xcode": "27.2 (27B52)",
+    "chip": "Apple M1 Max",
+    "date": "2026-11-30"
+   },
+   "files": [
+    {
+     "sha256": "b9a2e38e3cbf647810bca5d7a958e48d8cf3cc8243688a292f3b671f98715612",
+     "size": 2825,
+     "paths": [
+      "classifier.toml"
+     ]
+    },
+    {
+     "sha256": "0f002b273ec7bcf6fd11e1569b446f97b18acb22774a73e4c120b2321d709a82",
+     "size": 243,
+     "paths": [
+      "model_128.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "93e7d936ab742626e1b2aa97617c0ffb6a03e0fd0564e06447e8f68c9fd744b4",
+     "size": 405,
+     "paths": [
+      "model_128.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "b5ecadf4ded765bfb6b6e1a3cf14acf13e6d0d94fadb76394c2c67cb2de704c6",
+     "size": 2276,
+     "paths": [
+      "model_128.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "5f7e6ffe925861408702cb5c468b1e0511bdafad142cffafdac869e05bfda6c8",
+     "size": 558431,
+     "paths": [
+      "model_128.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "5580f19aaa72a38b950d2cc655fdc0b58c2829c92ba7a84760a226603516d1ae",
+     "size": 1044975040,
+     "paths": [
+      "model_128.mlmodelc/weights/weight.bin",
+      "model_256.mlmodelc/weights/weight.bin",
+      "model_512.mlmodelc/weights/weight.bin"
+     ]
+    },
+    {
+     "sha256": "941ea6afd1ece1ab2c5f63f877f02a60b73c7d2a7afa52ac78e70b671e5b1c32",
+     "size": 243,
+     "paths": [
+      "model_256.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "3faf51f48916e36fb4c4d2bc9cf5c2394436ce921c59344fd395381d79eed30c",
+     "size": 405,
+     "paths": [
+      "model_256.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "f5314db3aa67165c2b8361969f862e188f32ed7ce0dc8ce483973161d6578654",
+     "size": 2276,
+     "paths": [
+      "model_256.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "6d8163c6fbf2c8fa2f40aa1c7a8286397cd1469b5e969bd4c355476c2f6f13a5",
+     "size": 902815,
+     "paths": [
+      "model_256.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "8ac9ae43474842484a4bb3de034d87032d78be420f003348bc7a58f33fbd5b80",
+     "size": 243,
+     "paths": [
+      "model_512.mlmodelc/analytics/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "3e09cf2219c4aac53acfd6ee732d5d1a2632d2e935d2c3231474fbcd58076433",
+     "size": 405,
+     "paths": [
+      "model_512.mlmodelc/coremldata.bin"
+     ]
+    },
+    {
+     "sha256": "0a20c24e3d5b049e70177a5d647e56e372e00ed992defe02d140f33493aa887c",
+     "size": 2276,
+     "paths": [
+      "model_512.mlmodelc/metadata.json"
+     ]
+    },
+    {
+     "sha256": "7deb8cb957a16e6002a029fd0a82086b80b6d64ddef9bc34ab4b65de3ab95676",
+     "size": 2279588,
+     "paths": [
+      "model_512.mlmodelc/model.mil"
+     ]
+    },
+    {
+     "sha256": "05402ffae6dd382a8491b1d29bfc139bec5d332662e86a026f433ce54c25c202",
+     "size": 8656646,
+     "paths": [
+      "tokenizer.json"
+     ]
+    }
+   ],
+   "grades": [
+    {
+     "path": "coreml-ane",
+     "chip": "Apple M1 Max",
+     "os": "macOS 27.0 (26A428)",
+     "grade": null,
+     "not_graded": "not graded: the model isn't served on the Neural Engine, and running it there, or reading its compute plan, would compile it for the ANE, whose cache no user can delete (D56); --grade-unserved-ane grades it",
+     "report": "coreml-arm64-deberta-v3-large-zeroshot-v2.0-c-shared.json"
+    },
+    {
+     "path": "coreml-gpu",
+     "chip": "Apple M1 Max",
+     "os": "macOS 27.0 (26A428)",
+     "grade": "A",
+     "report": "coreml-arm64-deberta-v3-large-zeroshot-v2.0-c-shared.json"
+    },
+    {
+     "path": "coreml-cpu",
+     "chip": "Apple M1 Max",
+     "os": "macOS 27.0 (26A428)",
+     "grade": "C",
+     "report": "coreml-arm64-deberta-v3-large-zeroshot-v2.0-c-shared.json"
+    }
+   ],
+   "published": [],
+   "recorded": "2026-11-30",
+   "evidence": "hashed",
+   "note": "Converted afresh for publishing, at the pinned revision with the committed manifest, from the HF cache snapshot. Shared weights (D49): the three buckets hold one weights file. Every converter gate passed, the shared-weights gates included: each compiled weights file byte-identical to the union file, and every program's outputs bit-identical to the separate build on CPU and GPU. Served on the GPU, so under D56 nothing was compiled for the Neural Engine and its ANE path isn't graded. The .mlpackage sources were kept (--keep-packages). Replaces the October build, 168a23f0f23e, recorded before the ledger existed; the GPU and CPU grades are the same."
   },
   {
    "id": "embeddinggemma-2/coreml/fp16/2d739ba90677",
