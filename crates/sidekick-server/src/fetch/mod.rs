@@ -124,25 +124,85 @@ fn gated_hint(repo_id: &str, model: &str) -> String {
     )
 }
 
+/// What a refusal before the ledger's build downloads says was downloaded.
+const NOTHING_DOWNLOADED: &str = "Nothing was downloaded";
+/// What a refusal after the manifests says was downloaded.
+const MANIFESTS_DOWNLOADED: &str = "Only the repository's manifests and terms were downloaded";
+
 /// Refuse an open chat model this daemon would skip here whatever its
 /// files hold ([`crate::open_models::host_problem`], the condition the
 /// daemon applies): on an Intel Mac, a download of gigabytes it won't serve.
-fn check_chat_host(model: &str, scan: &ScanOptions) -> anyhow::Result<()> {
+fn check_chat_host(model: &str, scan: &ScanOptions, downloaded: &str) -> anyhow::Result<()> {
     match crate::open_models::host_problem(model, scan) {
         None => Ok(()),
-        Some(reason) => bail!(
-            "refusing to fetch `{model}`, an open chat model: sidekickd won't serve it here, because {reason}. \
-             An open chat model runs only on the Neural Engine of an Apple silicon Mac, and it is published only \
-             as a Core ML build, so there is no other build of it to fetch. Nothing was downloaded"
+        Some(p) => bail!(
+            "refusing to fetch `{model}`, an open chat model: sidekickd won't serve it here, because {}. {}. \
+             {downloaded}",
+            p.reason,
+            p.remedy
         ),
     }
 }
 
+/// Before any network, what the checksum ledger says about the build fetch
+/// would pick: the variant asked for, else the one last published (when
+/// fetching from its repository). An open chat model this daemon won't
+/// serve here is refused, whatever `--backend` asks for: asked for on a
+/// backend it has no build on (`--backend onnx`, Linux's default), it is
+/// refused for the same reason, or else pointed at the backend it is
+/// published for. Where the ledger can't say (`--repo`, a build it
+/// doesn't record), the manifest decides once it is fetched.
+fn check_ledger_build(
+    args: &FetchArgs,
+    all: &[verify::LedgerBuild],
+    ledger: &[verify::LedgerBuild],
+    asked_variant: Option<&str>,
+    published: Option<(&verify::LedgerBuild, &verify::Published)>,
+    scan: &ScanOptions,
+) -> anyhow::Result<()> {
+    if ledger.is_empty() {
+        if args.repo.is_some() || all.is_empty() || !all.iter().all(verify::LedgerBuild::is_chat) {
+            return Ok(());
+        }
+        check_chat_host(&args.model, scan, NOTHING_DOWNLOADED)?;
+        let mut backends: Vec<&str> = all.iter().map(|b| b.backend.as_str()).collect();
+        backends.sort_unstable();
+        backends.dedup();
+        bail!(
+            "`{}` is an open chat model, published only as a {} build, not a {} one: fetch it with --backend {}. {NOTHING_DOWNLOADED}",
+            args.model,
+            backends.join(" or "),
+            args.backend.name(),
+            backends[0]
+        );
+    }
+    let picked: Vec<&verify::LedgerBuild> = match (asked_variant, published) {
+        (Some(v), _) => ledger.iter().filter(|b| b.variant == v).collect(),
+        (None, Some((b, p))) if args.repo.as_deref().is_none_or(|r| r == p.repo) => vec![b],
+        _ => vec![],
+    };
+    if !picked.is_empty() && picked.iter().all(|b| b.is_chat()) {
+        check_chat_host(&args.model, scan, NOTHING_DOWNLOADED)?;
+    }
+    Ok(())
+}
+
 /// Run `sidekickd fetch`. `scan` is how the daemon will scan the models
 /// directory ([`crate::scan_options`]): an open chat model it would skip
-/// on this machine is refused before anything downloads. Returns the
+/// on this machine is refused before its build downloads. Returns the
 /// installed model's id when sidekickd would serve it as installed.
 pub fn run(args: &FetchArgs, models_dir: &Path, scan: &ScanOptions) -> anyhow::Result<Option<String>> {
+    run_with(args, models_dir, scan, || choose_source(args.no_hf))
+}
+
+/// [`run`], downloading through the source `source` gives once fetch
+/// needs the network (a test's: a prepared cache, offline).
+fn run_with(
+    args: &FetchArgs,
+    models_dir: &Path,
+    scan: &ScanOptions,
+    source: impl FnOnce() -> anyhow::Result<source::Source>,
+) -> anyhow::Result<Option<String>> {
     let backend = args.backend.name();
     let ledger_source = match &args.ledger {
         Some(path) => verify::LedgerSource::File(path.clone()),
@@ -152,12 +212,10 @@ pub fn run(args: &FetchArgs, models_dir: &Path, scan: &ScanOptions) -> anyhow::R
     if let Some(v) = asked_variant {
         anyhow::ensure!(hfcache::check_repo_path(v).is_ok() && !v.contains('/'), "`{v}` isn't a variant directory name");
     }
-    let ledger = verify::builds(&ledger_source, &args.model, backend)?;
-    // The ledger says what kind of model it is, before any network.
-    if ledger.iter().any(verify::LedgerBuild::is_chat) {
-        check_chat_host(&args.model, scan)?;
-    }
+    let all = verify::model_builds(&ledger_source, &args.model)?;
+    let ledger: Vec<verify::LedgerBuild> = all.iter().filter(|b| b.backend == backend).cloned().collect();
     let published = verify::latest_published(&ledger, asked_variant);
+    check_ledger_build(args, &all, &ledger, asked_variant, published, scan)?;
     let repo_id = match (&args.repo, published) {
         (Some(repo), _) => repo.clone(),
         (None, Some((_, p))) => p.repo.clone(),
@@ -175,7 +233,7 @@ pub fn run(args: &FetchArgs, models_dir: &Path, scan: &ScanOptions) -> anyhow::R
         .unwrap_or_else(|| "main".into());
     hfcache::check_repo_path(&revision).map_err(|_| anyhow::anyhow!("`{revision}` isn't a revision"))?;
 
-    let source = choose_source(args.no_hf)?;
+    let source = source()?;
     let mut verified = HashMap::new();
     eprintln!("fetching {repo_id}@{revision} via {}", source.name());
 
@@ -191,6 +249,23 @@ pub fn run(args: &FetchArgs, models_dir: &Path, scan: &ScanOptions) -> anyhow::R
     let variant = choose_variant(&manifests, asked_variant, preferred, &repo_id, &revision)?;
     let root = variant.as_ref().map(|v| format!("{v}/")).unwrap_or_default();
     eprintln!("variant {}", variant.as_deref().unwrap_or("(the repository's root)"));
+
+    let in_root: Vec<&&source::SnapFile> =
+        manifests.iter().filter(|f| f.path.strip_prefix(&root).is_some_and(|rest| !rest.contains('/'))).collect();
+    let manifest_file = match in_root.as_slice() {
+        [one] => **one,
+        _ => bail!("{repo_id}@{revision} has more than one manifest in `{root}`; fetch can't tell which to serve"),
+    };
+    let kind = plan::Kind::of(&manifest_file.path).expect("only manifests were fetched");
+    check_file(manifest_file, &mut verified)?;
+    let original = std::fs::read_to_string(&manifest_file.blob).context("reading the manifest")?;
+    let build = plan::Build::parse(kind, &original)?;
+    // A build the ledger doesn't record (`--repo`) is known by its manifest,
+    // which comes with the other variants' (small) before the rest of it,
+    // and before the terms are asked for: they'd be accepted for nothing.
+    if build.kind == plan::Kind::Chat {
+        check_chat_host(&build.id, scan, MANIFESTS_DOWNLOADED)?;
+    }
 
     let accepted_terms = match found.iter().find(|f| f.path == TERMS) {
         None => None,
@@ -209,21 +284,6 @@ pub fn run(args: &FetchArgs, models_dir: &Path, scan: &ScanOptions) -> anyhow::R
         }
     };
 
-    let in_root: Vec<&&source::SnapFile> =
-        manifests.iter().filter(|f| f.path.strip_prefix(&root).is_some_and(|rest| !rest.contains('/'))).collect();
-    let manifest_file = match in_root.as_slice() {
-        [one] => **one,
-        _ => bail!("{repo_id}@{revision} has more than one manifest in `{root}`; fetch can't tell which to serve"),
-    };
-    let kind = plan::Kind::of(&manifest_file.path).expect("only manifests were fetched");
-    check_file(manifest_file, &mut verified)?;
-    let original = std::fs::read_to_string(&manifest_file.blob).context("reading the manifest")?;
-    let build = plan::Build::parse(kind, &original)?;
-    // A build the ledger doesn't record (`--repo`) is known by its manifest,
-    // which comes with the other variants' (small) before the rest of it.
-    if build.kind == plan::Kind::Chat {
-        check_chat_host(&build.id, scan)?;
-    }
     anyhow::ensure!(
         build.backend == backend || build.backend == "static",
         "{repo_id} holds a {} build, and --backend is {backend}",
@@ -495,9 +555,10 @@ mod tests {
         }
     }
 
-    /// A ledger with a published chat build and a published encoder build,
-    /// in docs/data/ledger.json's shape.
-    fn chat_and_encoder_ledger(dir: &Path) -> PathBuf {
+    /// A ledger in docs/data/ledger.json's shape: a published chat build
+    /// (`c`), a published encoder build (`e`), and an id with both (`x`),
+    /// its encoder published last.
+    fn test_ledger(dir: &Path) -> PathBuf {
         let path = dir.join("ledger.json");
         std::fs::write(
             &path,
@@ -508,63 +569,146 @@ mod tests {
                  "published": [{"repo": "o/c-coreml", "revision": "r1", "date": "2026-11-01", "sidekick": "0.17.0"}]},
                 {"id": "e/coreml/fp16/bbb", "model": "e", "backend": "coreml", "variant": "fp16", "files": [
                     {"sha256": "c", "size": 1, "paths": ["manifest.toml"]}],
-                 "published": [{"repo": "o/e-coreml", "revision": "r1", "date": "2026-11-01", "sidekick": "0.17.0"}]}
+                 "published": [{"repo": "o/e-coreml", "revision": "r1", "date": "2026-11-01", "sidekick": "0.17.0"}]},
+                {"id": "x/coreml/palette8/ccc", "model": "x", "backend": "coreml", "variant": "palette8", "files": [
+                    {"sha256": "d", "size": 1, "paths": ["chat.toml"]}],
+                 "published": [{"repo": "o/x-coreml", "revision": "r1", "date": "2026-11-01", "sidekick": "0.17.0"}]},
+                {"id": "x/coreml/fp16/ddd", "model": "x", "backend": "coreml", "variant": "fp16", "files": [
+                    {"sha256": "e", "size": 1, "paths": ["manifest.toml"]}],
+                 "published": [{"repo": "o/x-coreml", "revision": "r2", "date": "2026-11-02", "sidekick": "0.17.0"}]}
             ]}"#,
         )
         .unwrap();
         path
     }
 
-    #[test]
-    fn a_chat_model_is_refused_before_any_download_on_a_mac_without_a_neural_engine() {
-        let dir = std::env::temp_dir().join(format!("sk-fetch-host-{}", std::process::id()));
+    fn scratch(tag: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("sk-fetch-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let models = dir.join("models");
         std::fs::create_dir_all(&models).unwrap();
-        let ledger = chat_and_encoder_ledger(&dir);
-        let intel = ScanOptions { no_neural_engine: true, ..Default::default() };
+        let ledger = test_ledger(&dir);
+        (dir, models, ledger)
+    }
+
+    fn intel() -> ScanOptions {
+        ScanOptions { no_neural_engine: true, ..Default::default() }
+    }
+
+    /// Run fetch up to the network: an unusable revision stops it just
+    /// after the ledger's checks. `Err` is the refusal before that.
+    fn past_the_ledger_check(mut a: FetchArgs, models: &Path, scan: &ScanOptions) -> Result<(), String> {
+        a.revision = Some("..".into());
+        match run(&a, models, scan).unwrap_err().to_string() {
+            e if e == "`..` isn't a revision" => Ok(()),
+            e => Err(e),
+        }
+    }
+
+    #[test]
+    fn a_chat_model_is_refused_before_any_download_on_a_mac_without_a_neural_engine() {
+        let (dir, models, ledger) = scratch("host");
         // The repository (o/c-coreml) doesn't exist: reaching the network would fail differently.
-        let err = run(&args("c", ledger.clone()), &models, &intel).unwrap_err().to_string();
-        let reason = crate::open_models::host_problem("c", &intel).expect("the daemon skips it here");
-        assert!(err.starts_with("refusing to fetch `c`, an open chat model") && err.contains(&reason), "{err}");
-        assert!(err.contains("Nothing was downloaded"), "{err}");
+        let err = run(&args("c", ledger.clone()), &models, &intel()).unwrap_err().to_string();
+        let problem = crate::open_models::host_problem("c", &intel()).expect("the daemon skips it here");
+        assert!(err.starts_with("refusing to fetch `c`, an open chat model") && err.contains(&problem.reason), "{err}");
+        assert!(err.contains(problem.remedy) && err.ends_with(NOTHING_DOWNLOADED), "{err}");
         assert_eq!(std::fs::read_dir(&models).unwrap().count(), 0, "nothing installed");
         // The condition is the daemon's: the config's override off the ANE
-        // refuses a chat model on any Mac.
+        // refuses a chat model on any Mac, and says to change the override.
         let mut gpu = ScanOptions::default();
         gpu.compute_units.insert("c".into(), sidekick_core::ComputeUnits::CpuAndGpu);
         let err = run(&args("c", ledger), &models, &gpu).unwrap_err().to_string();
-        assert!(err.contains("compute_units") && err.contains("Nothing was downloaded"), "{err}");
+        assert!(err.contains("Remove the model's `compute_units` from the daemon config"), "{err}");
+        assert!(err.ends_with(NOTHING_DOWNLOADED), "{err}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
-    fn what_the_daemon_serves_here_passes_the_check() {
-        let dir = std::env::temp_dir().join(format!("sk-fetch-pass-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let models = dir.join("models");
-        std::fs::create_dir_all(&models).unwrap();
-        let ledger = chat_and_encoder_ledger(&dir);
-        // An unusable revision stops fetch just after the check, before the network.
-        let past_the_check = |model: &str, scan: &ScanOptions| {
-            let mut a = args(model, ledger.clone());
-            a.revision = Some("..".into());
-            let err = run(&a, &models, scan).unwrap_err().to_string();
-            match err.as_str() {
-                "`..` isn't a revision" => true,
-                e if e.starts_with("refusing to fetch") => false,
-                e => panic!("{e}"),
-            }
-        };
-        let intel = ScanOptions { no_neural_engine: true, ..Default::default() };
-        let apple_silicon = ScanOptions::default();
+    fn a_chat_model_is_refused_whatever_backend_is_asked_for() {
+        let (dir, models, ledger) = scratch("backend");
+        let mut onnx = args("c", ledger.clone());
+        onnx.backend = Backend::Onnx;
+        // A Mac without a Neural Engine, or Linux (whose default is onnx, and
+        // whose build has no Core ML): the daemon's reason, not a pointer
+        // to `--repo`.
+        let err = past_the_ledger_check(onnx.clone(), &models, &intel()).unwrap_err();
+        assert!(err.starts_with("refusing to fetch `c`") && err.contains("no Neural Engine"), "{err}");
+        // Where the daemon would serve it, the backend it is published for.
+        let err = past_the_ledger_check(onnx.clone(), &models, &ScanOptions::default()).unwrap_err();
+        if sidekick_llm::SUPPORTED {
+            assert!(err.contains("published only as a coreml build, not a onnx one: fetch it with --backend coreml"), "{err}");
+        } else {
+            assert!(err.contains(crate::open_models::UNSUPPORTED), "{err}");
+        }
+        assert!(err.ends_with(NOTHING_DOWNLOADED), "{err}");
+        // An encoder with no onnx build gets the usual answer.
+        let mut e = args("e", ledger);
+        e.backend = Backend::Onnx;
+        let err = past_the_ledger_check(e, &models, &intel()).unwrap_err();
+        assert!(err.contains("records no published onnx build of `e`"), "{err}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_check_is_of_the_build_fetch_would_pick() {
+        let (dir, models, ledger) = scratch("pick");
+        let with_variant = |v: Option<&str>| FetchArgs { variant: v.map(str::to_string), ..args("x", ledger.clone()) };
+        // `x` has a chat build and an encoder build: only the chat build is refused on an Intel Mac.
+        assert!(past_the_ledger_check(with_variant(Some("palette8")), &models, &intel()).unwrap_err().starts_with("refusing"));
+        assert_eq!(past_the_ledger_check(with_variant(Some("fp16")), &models, &intel()), Ok(()));
+        // Without --variant, the one last published: the encoder.
+        assert_eq!(past_the_ledger_check(with_variant(None), &models, &intel()), Ok(()));
         // An encoder isn't checked: an Intel Mac serves Core ML encoders on its CPU and GPU.
-        assert!(past_the_check("e", &intel));
-        assert!(!past_the_check("c", &intel));
+        assert_eq!(past_the_ledger_check(args("e", ledger.clone()), &models, &intel()), Ok(()));
         // A chat model passes on a Mac with a Neural Engine, in a build with Core ML.
+        let apple_silicon = ScanOptions::default();
         let served_here = crate::open_models::host_problem("c", &apple_silicon).is_none();
-        assert_eq!(past_the_check("c", &apple_silicon), served_here);
+        assert_eq!(past_the_ledger_check(args("c", ledger), &models, &apple_silicon).is_ok(), served_here);
         assert_eq!(served_here, sidekick_llm::SUPPORTED);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Put `files` in a Hugging Face cache at `cache` as the commit `main`
+    /// of `repo_id` resolves to, as sidekickd's downloader leaves them.
+    fn cache_repo(cache: &Path, repo_id: &str, files: &[(&str, &str)]) {
+        let repo = hfcache::RepoCache::new(cache, repo_id);
+        let commit = "a".repeat(40);
+        std::fs::create_dir_all(repo.dir.join("blobs")).unwrap();
+        let mut tree = hfcache::Tree::new();
+        for (path, text) in files {
+            let staged = cache.join("staged");
+            std::fs::write(&staged, text).unwrap();
+            let etag = verify::hash_file(&staged, true).unwrap().git_sha1.unwrap();
+            std::fs::rename(&staged, repo.blob(&etag)).unwrap();
+            repo.link_pointer(&commit, path, &etag).unwrap();
+            let entry = hfcache::TreeEntry { size: text.len() as u64, blob_id: etag, lfs_sha256: None, lfs_size: None, xet_hash: None };
+            tree.insert(path.to_string(), entry);
+        }
+        repo.write_tree(&commit, &tree).unwrap();
+        repo.write_ref("main", &commit).unwrap();
+    }
+
+    #[test]
+    fn a_repository_the_ledger_doesnt_record_is_refused_by_its_manifest_before_its_terms() {
+        let (dir, models, ledger) = scratch("repo");
+        let cache = dir.join("hub");
+        // A gated chat model's repository: its terms, and its manifest in a variant directory.
+        cache_repo(&cache, "o/g-coreml", &[("TERMS.md", "Terms.\n"), ("palette8/chat.toml", plan::tests::CHAT)]);
+        let offline = || Ok(source::Source::Native { hub: hub::Hub::from_env(), cache: cache.clone(), offline: true });
+        // The ledger doesn't know `minicpm5-2b` (the manifest's id), so --repo names the repository.
+        let a = FetchArgs { repo: Some("o/g-coreml".into()), ..args("minicpm5-2b", ledger) };
+        let err = run_with(&a, &models, &intel(), offline).unwrap_err().to_string();
+        assert!(err.starts_with("refusing to fetch `minicpm5-2b`") && err.contains("no Neural Engine"), "{err}");
+        assert!(err.ends_with(MANIFESTS_DOWNLOADED), "{err}");
+        // Where it would be served, fetch goes on to the terms.
+        let err = run_with(&a, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
+        if sidekick_llm::SUPPORTED {
+            assert!(err.contains("publishes the terms above") && err.contains("--accept-terms minicpm5-2b"), "{err}");
+        } else {
+            assert!(err.contains(crate::open_models::UNSUPPORTED), "{err}");
+        }
+        assert_eq!(std::fs::read_dir(&models).unwrap().count(), 0, "nothing installed");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -573,12 +717,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sk-fetch-kind-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let ledger = verify::LedgerSource::File(chat_and_encoder_ledger(&dir));
-        assert!(verify::builds(&ledger, "c", "coreml").unwrap().iter().any(verify::LedgerBuild::is_chat));
+        let ledger = verify::LedgerSource::File(test_ledger(&dir));
+        assert!(verify::builds(&ledger, "c", "coreml").unwrap().iter().all(verify::LedgerBuild::is_chat));
         assert!(!verify::builds(&ledger, "e", "coreml").unwrap().iter().any(verify::LedgerBuild::is_chat));
-        // The built-in ledger's published chat model is one.
-        let built_in = verify::builds(&verify::LedgerSource::BuiltIn, "minicpm5-2b", "coreml").unwrap();
-        assert!(built_in.is_empty() || built_in.iter().all(verify::LedgerBuild::is_chat));
+        assert_eq!(verify::model_builds(&ledger, "x").unwrap().len(), 2);
+        // The built-in ledger's published chat model is one, on every backend.
+        let built_in = verify::model_builds(&verify::LedgerSource::BuiltIn, "minicpm5-2b").unwrap();
+        assert!(built_in.iter().all(verify::LedgerBuild::is_chat));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

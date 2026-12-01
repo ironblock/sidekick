@@ -136,13 +136,18 @@ repository or revision (a build not published yet needs `--repo`).
   warms its decoder like any Core ML build; what that compile costs is in
   [BACKENDS.md](BACKENDS.md#open-chat-models-on-the-neural-engine).
 - **fetch refuses an open chat model the daemon wouldn't serve on this
-  machine,** before downloading anything: on a Mac without a Neural
-  Engine (an Intel Mac), when the config's `compute_units` for the model
-  isn't `cpu_and_ne`, or with a sidekickd built without Core ML. Its
-  decoder runs only on the Neural Engine, and it has no other build to
-  fetch. The daemon skips such a model for the same reason, which
-  `/health` lists. Encoders, classifiers and ONNX builds aren't affected:
-  an Intel Mac serves Core ML builds on its CPU and GPU.
+  machine:** on a Mac without a Neural Engine (an Intel Mac), when the
+  config's `compute_units` for the model isn't `cpu_and_ne`, or with a
+  sidekickd built without Core ML, such as Linux's. The model runs only
+  on the Neural Engine
+  ([BACKENDS.md](BACKENDS.md#open-chat-models-on-the-neural-engine)) and
+  is published only as a Core ML build, so the refusal comes whatever
+  `--backend` asks for. For a build the checksum ledger records, it comes
+  before anything downloads; with `--repo`, after the repository's
+  manifests and terms, a few kilobytes, and before you're asked to
+  accept the terms. The daemon skips such a model for the same reason,
+  which `/health` lists. Encoders, classifiers and ONNX builds aren't
+  affected: an Intel Mac serves Core ML builds on its CPU and GPU.
 
 ### Installing a published build by hand
 

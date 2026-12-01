@@ -292,8 +292,8 @@ impl ChatManifest {
     /// and each program's weights against the ANE limit (D32). Expects a
     /// [`validate`](Self::validate)d manifest.
     pub fn check(&self, dir: &Path, options: &ScanOptions) -> Result<(), String> {
-        if let Some(reason) = host_problem(&self.id, options) {
-            return Err(reason);
+        if let Some(problem) = host_problem(&self.id, options) {
+            return Err(problem.reason().to_string());
         }
         let d = &self.decoder;
         let cap = ane_seq_cap(self.ane_max_seq_len);
@@ -330,6 +330,26 @@ impl ChatManifest {
     }
 }
 
+/// Why the daemon skips an open chat model on this machine whatever its
+/// files hold ([`host_problem`]), with the reason it gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostProblem {
+    /// The daemon config's `compute_units` for the model put it off the
+    /// Neural Engine (D38).
+    ComputeUnits(String),
+    /// This Mac has no Neural Engine (an Intel Mac).
+    NoNeuralEngine(String),
+}
+
+impl HostProblem {
+    /// The reason the daemon gives for skipping the model.
+    pub fn reason(&self) -> &str {
+        match self {
+            HostProblem::ComputeUnits(r) | HostProblem::NoNeuralEngine(r) => r,
+        }
+    }
+}
+
 /// Why the daemon skips the open chat model `id` on this machine and with
 /// these options, whatever its files hold: the operator's compute units
 /// (D38) put it off the Neural Engine, or this Mac has none (an Intel Mac).
@@ -337,20 +357,20 @@ impl ChatManifest {
 ///
 /// [`ChatManifest::check`] starts with it, and `sidekickd fetch` asks it
 /// before downloading a chat model, so the two can't disagree.
-pub fn host_problem(id: &str, options: &ScanOptions) -> Option<String> {
+pub fn host_problem(id: &str, options: &ScanOptions) -> Option<HostProblem> {
     if let Some(&units) = options.compute_units.get(id) {
         if let Some(reason) = compute_units_problem(units) {
-            return Some(format!(
+            return Some(HostProblem::ComputeUnits(format!(
                 "the daemon config's `[models.\"{id}\"] compute_units` chose `{}` (D38): {reason}",
                 units.name()
-            ));
+            )));
         }
     }
     if options.no_neural_engine {
-        return Some(format!(
+        return Some(HostProblem::NoNeuralEngine(format!(
             "this Mac has no Neural Engine, and a `{KV_STATE_INTERFACE}` decoder runs only there (`cpu_and_ne`; \
              on the CPU its state crashes)"
-        ));
+        )));
     }
     None
 }
@@ -684,19 +704,24 @@ weights = "palette8"
             no_neural_engine: true,
             ..Default::default()
         };
-        let reason = host_problem("minicpm5-2b", &intel).unwrap();
+        let Some(HostProblem::NoNeuralEngine(reason)) = host_problem("minicpm5-2b", &intel) else {
+            panic!("a Mac without a Neural Engine")
+        };
         assert!(reason.contains("no Neural Engine"), "{reason}");
         let mut gpu = ScanOptions::default();
         gpu.compute_units
             .insert("minicpm5-2b".into(), ComputeUnits::CpuAndGpu);
-        assert!(host_problem("minicpm5-2b", &gpu)
-            .unwrap()
-            .contains("compute_units"));
+        let Some(HostProblem::ComputeUnits(override_reason)) = host_problem("minicpm5-2b", &gpu)
+        else {
+            panic!("an override off the Neural Engine")
+        };
+        assert!(override_reason.contains("compute_units"), "{override_reason}");
         assert_eq!(host_problem("other-model", &gpu), None, "keyed by id");
-        // The registry's check gives the same reason, before it looks at a file.
+        // The registry's check gives the same reasons, before it looks at a file.
         let m = parse(MANIFEST).unwrap();
         let missing = std::env::temp_dir().join("sk-chat-manifest-no-such-dir");
         assert_eq!(m.check(&missing, &intel), Err(reason));
+        assert_eq!(m.check(&missing, &gpu), Err(override_reason));
     }
 
     #[test]

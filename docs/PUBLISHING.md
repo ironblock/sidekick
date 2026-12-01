@@ -481,5 +481,8 @@ public only once the release is out:
 7. **Cut the sidekick release:** tag `vX.Y.Z` on `main`
    ([AGENTS.md](../AGENTS.md#branching-and-releases)), which builds and
    publishes sidekickd with the ledger, and so the record, compiled in.
-8. **Only then make the repository public.** Its card's links now
-   resolve, and the release it names can fetch it.
+8. **Only then make the repository public, as soon as the release
+   workflow succeeds.** Its card's links now resolve, and the release it
+   names can fetch it. Until it is public, a `sidekickd fetch` of the new
+   release gets a 401 from the Hub and shows the hint for a gated
+   repository, which is misleading, so keep that window short.

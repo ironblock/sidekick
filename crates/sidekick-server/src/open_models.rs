@@ -26,15 +26,39 @@ pub const UNSUPPORTED: &str =
     "this build has no Core ML, and an open chat model runs on the Neural Engine (D53): build sidekickd with the \
      `coreml` feature on macOS";
 
+/// Why this daemon won't serve an open chat model here ([`host_problem`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostProblem {
+    /// The reason the daemon gives for skipping it.
+    pub reason: String,
+    /// What the operator can do about it.
+    pub remedy: &'static str,
+}
+
 /// Why this daemon skips the open chat model `id` here whatever its files
 /// hold, scanning with `scan` ([`crate::scan_options`]): the machine or the
 /// config rules it out (`chat_manifest::host_problem`, which the
 /// registry's scan applies), or this build has no Core ML ([`UNSUPPORTED`],
-/// which [`crate::scan_served`] applies). `None` when neither does.
+/// which [`crate::scan_served`] applies). `None` when none does.
 /// `sidekickd fetch` asks it before downloading a chat model.
-pub fn host_problem(id: &str, scan: &ScanOptions) -> Option<String> {
-    sidekick_core::chat_manifest::host_problem(id, scan)
-        .or_else(|| (!sidekick_llm::SUPPORTED).then(|| UNSUPPORTED.to_string()))
+pub fn host_problem(id: &str, scan: &ScanOptions) -> Option<HostProblem> {
+    use sidekick_core::chat_manifest::HostProblem as Core;
+    let (reason, remedy) = match sidekick_core::chat_manifest::host_problem(id, scan) {
+        Some(Core::ComputeUnits(reason)) => (
+            reason,
+            "Remove the model's `compute_units` from the daemon config, or set it to `cpu_and_ne`",
+        ),
+        Some(Core::NoNeuralEngine(reason)) => (
+            reason,
+            "An open chat model runs only on an Apple silicon Mac, and it has no other build to fetch",
+        ),
+        None if !sidekick_llm::SUPPORTED => (
+            UNSUPPORTED.to_string(),
+            "An open chat model has no other build to fetch",
+        ),
+        None => return None,
+    };
+    Some(HostProblem { reason, remedy })
 }
 
 /// A decoder's programs, as the warm-up ledger keys them.
