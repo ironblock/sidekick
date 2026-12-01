@@ -697,7 +697,14 @@
      "report": "coreml-arm64-bge-m3-zeroshot-v2.0-c-shared.json"
     }
    ],
-   "published": [],
+   "published": [
+    {
+     "repo": "sidekickd/bge-m3-zeroshot-v2.0-c-coreml",
+     "revision": "4a08feeaff9f5dc99b372750ca937a3edaf3f6a8",
+     "date": "2026-12-01",
+     "sidekick": "0.17.1"
+    }
+   ],
    "recorded": "2026-11-30",
    "evidence": "hashed",
    "note": "Converted afresh for publishing, at the pinned revision with the committed manifest, from the HF cache snapshot. Shared weights (D49): the five buckets hold one weights file. Every converter gate passed, the shared-weights gates included: each compiled weights file byte-identical to the union file, and every program's outputs bit-identical to the separate build on CPU and GPU. Served on the GPU, so under D56 nothing was compiled for the Neural Engine and its ANE path isn't graded. The .mlpackage sources were kept (--keep-packages). Replaces the October build, ed115f932671, recorded before the ledger existed; the GPU and CPU grades are the same."
@@ -1897,7 +1904,14 @@
      "report": "coreml-arm64-deberta-v3-large-zeroshot-v2.0-c-shared.json"
     }
    ],
-   "published": [],
+   "published": [
+    {
+     "repo": "sidekickd/deberta-v3-large-zeroshot-v2.0-c-coreml",
+     "revision": "44a5085870a2341e07bc9b25c839b6e2f893222b",
+     "date": "2026-12-01",
+     "sidekick": "0.17.1"
+    }
+   ],
    "recorded": "2026-11-30",
    "evidence": "hashed",
    "note": "Converted afresh for publishing, at the pinned revision with the committed manifest, from the HF cache snapshot. Shared weights (D49): the three buckets hold one weights file. Every converter gate passed, the shared-weights gates included: each compiled weights file byte-identical to the union file, and every program's outputs bit-identical to the separate build on CPU and GPU. Served on the GPU, so under D56 nothing was compiled for the Neural Engine and its ANE path isn't graded. The .mlpackage sources were kept (--keep-packages). Replaces the October build, 168a23f0f23e, recorded before the ledger existed; the GPU and CPU grades are the same."
@@ -5198,7 +5212,14 @@
      "report": "coreml-arm64-nli-minilm2-l6-h768-ane-shared.json"
     }
    ],
-   "published": [],
+   "published": [
+    {
+     "repo": "sidekickd/nli-minilm2-l6-h768-ane-coreml",
+     "revision": "3ed75b733018fbf8ab12f9ff429ab5630ce34ff7",
+     "date": "2026-12-01",
+     "sidekick": "0.17.1"
+    }
+   ],
    "recorded": "2026-11-30",
    "evidence": "hashed",
    "note": "Converted afresh for publishing, at the pinned revision with the committed manifest, from the HF cache snapshot. Shared weights (D49): the three buckets hold one weights file. Every converter gate passed, the shared-weights gates included: each compiled weights file byte-identical to the union file, and every program's outputs bit-identical to the separate build on CPU, GPU and ANE. The .mlpackage sources were kept (--keep-packages). Replaces the October build, eaddcfd7f732, recorded before the ledger existed; this build grades the same on every path."
