@@ -477,13 +477,13 @@ def summary(model, m, manifest, backend, builds, rows):
     elif backend == "coreml":
         # The paths sidekick runs it on, the served one first: the Neural
         # Engine only for a model served there (D56). A Neural Engine grade
-        # for a model served elsewhere is an option an operator can choose
-        # (D38), not what the build is for.
+        # for a model served elsewhere is mentioned, neutrally: the grade
+        # itself, whatever it is, is in the Download table's Runs on.
         served = served_path(m, manifest, backend)
         paths = [p for p in BACKEND_PATHS[backend] if p != "coreml-ane" or served == "coreml-ane"]
         where = "for Apple silicon's " + and_list([PATH_NAME[p] for p in sorted(paths, key=lambda p: p != served)])
         if served != "coreml-ane" and "coreml-ane" in lettered:
-            but = ", and on the Neural Engine, which an operator can choose instead"
+            but = ", and on the Neural Engine too"
         elif skipped:
             but = (f"; sidekick doesn't serve it on the {' or '.join(PATH_NAME[p] for p in skipped)}, "
                    "so it isn't graded there")

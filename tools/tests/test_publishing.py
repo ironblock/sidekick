@@ -682,20 +682,20 @@ class UnservedAneTest(unittest.TestCase):
             "*Unconfirmed*", ""))
 
     def test_a_letter_for_the_same_files_wins(self):
-        # The older report still in runs.toml: its letter stands, as an
-        # option an operator can choose, and the card doesn't also say the
-        # path isn't graded.
+        # The older report still in runs.toml: its letter stands, named
+        # neutrally in the summary (the letter itself is in Runs on), and
+        # the card doesn't also say the path isn't graded.
         card = self.regraded_card(keep_letter=True, keep_row=True)
         self.assertIn("| GPU (default) A, Neural Engine F, CPU C |", card)
         self.assertIn("for Apple silicon's GPU and CPU. This repository holds one build, `fp16/`, graded against "
-                      "the original model on every compute path it runs on, and on the Neural Engine, which an "
-                      "operator can choose instead.", card)
+                      "the original model on every compute path it runs on, and on the Neural Engine too.", card)
+        self.assertNotIn("operator", card)
         self.assertNotIn("not graded", card)
         # Another build's row in models.json is a letter on the card too: the
         # summary names the graded option, though this build's own row says
         # it isn't graded.
         card = self.regraded_card(keep_row=True)
-        self.assertIn("and on the Neural Engine, which an operator can choose instead.", card)
+        self.assertIn("every compute path it runs on, and on the Neural Engine too.", card)
         self.assertIn("| GPU (default) A, CPU C, Neural Engine not graded |", card)
 
     def test_a_build_graded_before_d56_keeps_its_letter(self):
