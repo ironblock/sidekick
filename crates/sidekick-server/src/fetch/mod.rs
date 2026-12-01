@@ -168,11 +168,14 @@ fn check_ledger_build(
         let mut backends: Vec<&str> = all.iter().map(|b| b.backend.as_str()).collect();
         backends.sort_unstable();
         backends.dedup();
+        let published_as = backends.join(" or ");
+        let asked = args.backend.name();
         bail!(
-            "`{}` is an open chat model, published only as a {} build, not a {} one: fetch it with --backend {}. {NOTHING_DOWNLOADED}",
+            "`{}` is an open chat model, published only as {} {published_as} build, not {} {asked} one: fetch it with \
+             --backend {}. {NOTHING_DOWNLOADED}",
             args.model,
-            backends.join(" or "),
-            args.backend.name(),
+            article(&published_as),
+            article(asked),
             backends[0]
         );
     }
@@ -181,10 +184,23 @@ fn check_ledger_build(
         (None, Some((b, p))) if args.repo.as_deref().is_none_or(|r| r == p.repo) => vec![b],
         _ => vec![],
     };
-    if !picked.is_empty() && picked.iter().all(|b| b.is_chat()) {
+    // Nothing picked (a variant the ledger doesn't record, or only
+    // unpublished builds): a model whose every build is a chat build is one
+    // whatever is fetched.
+    let chat = if picked.is_empty() { all.iter().all(verify::LedgerBuild::is_chat) } else { picked.iter().all(|b| b.is_chat()) };
+    if chat {
         check_chat_host(&args.model, scan, NOTHING_DOWNLOADED)?;
     }
     Ok(())
+}
+
+/// The indefinite article for `word`, by its first letter.
+fn article(word: &str) -> &'static str {
+    if word.starts_with(['a', 'e', 'i', 'o', 'u']) {
+        "an"
+    } else {
+        "a"
+    }
 }
 
 /// Run `sidekickd fetch`. `scan` is how the daemon will scan the models
@@ -575,7 +591,9 @@ mod tests {
                  "published": [{"repo": "o/x-coreml", "revision": "r1", "date": "2026-11-01", "sidekick": "0.17.0"}]},
                 {"id": "x/coreml/fp16/ddd", "model": "x", "backend": "coreml", "variant": "fp16", "files": [
                     {"sha256": "e", "size": 1, "paths": ["manifest.toml"]}],
-                 "published": [{"repo": "o/x-coreml", "revision": "r2", "date": "2026-11-02", "sidekick": "0.17.0"}]}
+                 "published": [{"repo": "o/x-coreml", "revision": "r2", "date": "2026-11-02", "sidekick": "0.17.0"}]},
+                {"id": "u/coreml/palette8/eee", "model": "u", "backend": "coreml", "variant": "palette8", "files": [
+                    {"sha256": "f", "size": 1, "paths": ["chat.toml"]}]}
             ]}"#,
         )
         .unwrap();
@@ -637,7 +655,7 @@ mod tests {
         // Where the daemon would serve it, the backend it is published for.
         let err = past_the_ledger_check(onnx.clone(), &models, &ScanOptions::default()).unwrap_err();
         if sidekick_llm::SUPPORTED {
-            assert!(err.contains("published only as a coreml build, not a onnx one: fetch it with --backend coreml"), "{err}");
+            assert!(err.contains("published only as a coreml build, not an onnx one: fetch it with --backend coreml"), "{err}");
         } else {
             assert!(err.contains(crate::open_models::UNSUPPORTED), "{err}");
         }
@@ -667,6 +685,31 @@ mod tests {
         assert_eq!(past_the_ledger_check(args("c", ledger), &models, &apple_silicon).is_ok(), served_here);
         assert_eq!(served_here, sidekick_llm::SUPPORTED);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_chat_model_is_refused_when_fetch_picks_no_recorded_build() {
+        let (dir, models, ledger) = scratch("unpicked");
+        let refused = |a: FetchArgs| past_the_ledger_check(a, &models, &intel()).is_err_and(|e| e.starts_with("refusing to fetch"));
+        let with_variant = |model: &str, v: &str| FetchArgs { variant: Some(v.into()), ..args(model, ledger.clone()) };
+        // A variant the ledger doesn't record, of a model whose every build is a chat build.
+        assert!(refused(with_variant("c", "fp32")));
+        // A chat model whose builds aren't published yet, fetched from a repository named with --repo.
+        assert!(refused(FetchArgs { repo: Some("o/u-coreml".into()), ..args("u", ledger.clone()) }));
+        // Without --repo it is refused rather than pointed to one.
+        assert!(refused(args("u", ledger.clone())));
+        // An id with an encoder build too isn't judged by the machine: its
+        // manifest would say which it is.
+        assert!(!refused(with_variant("x", "fp32")));
+        let mut repo = with_variant("x", "fp32");
+        repo.repo = Some("o/x-coreml".into());
+        assert_eq!(past_the_ledger_check(repo, &models, &intel()), Ok(()));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_article_follows_the_word() {
+        assert_eq!((article("onnx"), article("coreml"), article("static")), ("an", "a", "a"));
     }
 
     /// Put `files` in a Hugging Face cache at `cache` as the commit `main`
