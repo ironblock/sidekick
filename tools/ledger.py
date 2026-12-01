@@ -30,7 +30,11 @@ it; for an ONNX build, one whose recorded files (graph, external weights,
 tokenizer, by full sha256) are all this build's, at the same paths. Those
 are the grades that build was graded with (by default only from reports
 docs/data/runs.toml describes, whose grades are published; `--any-report`
-also takes a release candidate's own).
+also takes a release candidate's own). A path such a report deliberately
+left ungraded (its `not_graded`: the ANE path of a model served off the
+Neural Engine, D56) is recorded too, with no letter (`"grade": null`) and
+the report's reason (`"not_graded"`), so the entry says why it has no
+grade there rather than nothing.
 
 A chat build (a `kv-state-1` decoder, D53: `chat.toml`, `decoder.<N>.mlmodelc`
 chunks, host tables) is graded by D54, not by the parity suite. Its grade
@@ -395,6 +399,12 @@ def matching_grades(model, files, dirs, any_report=False):
             if path and p.get("letter") in LETTERS:
                 out.append({"path": path, "chip": rep["chip"], "os": rep.get("macos"), "grade": p["letter"],
                             "report": name})
+        # a path the report deliberately didn't grade (D56): no letter, and why
+        for p in rec.get("not_graded", []):
+            path = REPORT_PATH.get(p.get("path"))
+            if path and p.get("reason"):
+                out.append({"path": path, "chip": rep["chip"], "os": rep.get("macos"), "grade": None,
+                            "not_graded": p["reason"], "report": name})
     uniq = {json.dumps(g, sort_keys=True): g for g in out}
     return sorted(uniq.values(), key=lambda g: (g["chip"], PATHS.index(g["path"]), g["report"]))
 
@@ -616,7 +626,8 @@ def cmd_list(args):
         if args.model and b["model"] != args.model:
             continue
         size = sum(e["size"] or 0 for e in b["files"])
-        grades = " ".join(sorted({f"{g['path'].split('-', 1)[1]}:{g['grade']}" for g in b["grades"]})) or "-"
+        grades = " ".join(sorted({f"{g['path'].split('-', 1)[1]}:{g['grade'] or 'not-graded'}"
+                                  for g in b["grades"]})) or "-"
         print(f"{b['id']:70} {size / 1e6:9.1f} MB  {b['layout']:8} {grades}")
 
 
@@ -682,7 +693,10 @@ def problems(ledger, models):
                 if (buckets, chunks) != (b["buckets"], b["chunks"]):
                     out.append(f"{w}: buckets/chunks don't match its programs")
         for g in b["grades"]:
-            if g.get("path") not in PATHS or g.get("grade") not in LETTERS or not g.get("chip"):
+            # a letter, or none and why the path wasn't graded (D56), never both
+            ungraded = g.get("grade") is None and isinstance(g.get("not_graded"), str) and g["not_graded"]
+            graded = g.get("grade") in LETTERS and "not_graded" not in g
+            if g.get("path") not in PATHS or not (graded or ungraded) or not g.get("chip"):
                 out.append(f"{w}: bad grade {g}")
             if g.get("rubric") == "D54" and not all(
                     isinstance(f, dict) and {"kl_mean", "kl_p99", "top1", "grade"} <= set(f)

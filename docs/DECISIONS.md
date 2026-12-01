@@ -1151,6 +1151,11 @@ differently. Now:
   `CPU_AND_NE` at 0.999, the default in `EmbeddingGates`. 0.985 remains only
   the C bound.
 
+*Amended by D56:* a model served off the Neural Engine (`cpu_and_gpu`,
+`cpu_only`) is no longer graded on the ANE: the suite reads no compute
+plan for it and runs no ane worker, and its report records the path as
+not graded, with why; `--grade-unserved-ane` grades it.
+
 ## D27 — Refuse multi-shape Core ML models at load on macOS 27
 D24 said that on macOS 27 a flexible-shape artifact aborts the process at
 its first prediction "whatever the compute units". Measured again on an M1 Max
@@ -1742,6 +1747,10 @@ loads on the ANE.
 An onnx embedder (D40) always runs on ONNX Runtime's CPU, so, like a
 static embedder, it has no compute units to choose: a manifest naming
 `compute_units` is skipped ("only valid for the coreml backend").
+
+*Amended by D56:* for a model served off the ANE, the converters no
+longer load or report its ANE path at all; `--grade-unserved-ane` reports
+it.
 
 ## D32 — Refuse ANE-served models over the Neural Engine's weight limit
 Core ML places an ML program on the Neural Engine only if its weights are
@@ -2348,6 +2357,12 @@ The classifier value is provisional: only nlptown and ms-marco measure it,
 on one Mac. The GPU gates are unchanged. Under it, nlptown's Intel CPU run
 (worst Δp 7.35e-4, drift 1.9e-4) grades A. The run was graded F under the
 exact gate, and the suite doesn't re-judge a stored report.
+
+*Amended by D56:* the converters record the alternative plan for
+`cpu_and_ne` only for a model served on the ANE, or converted with
+`--grade-unserved-ane`: reading it compiles the model for the ANE. A
+model the operator moves onto the ANE then has its placement reported
+only from a live plan read.
 
 ## D39 — The ANE's SiLU, and a cancellation-free form
 Chunked agent-jev (Qwen3-0.6B, D37) graded D on the ANE: p99 |Δp| at 4.23×
@@ -4032,6 +4047,10 @@ program at its own path, so sharing a weights file changes none of this.
   and the ANE compiler ran again for 2.4 s, as on the first load (4.3 s).
   The outputs were identical.
 
+*Amended by D56:* a model served off the ANE has its shared-weights build
+compared on CPU_ONLY and CPU_AND_GPU only; comparing it on the ANE
+compiled every bucket there.
+
 ## D50 — Publishing: compiled programs, a checksum ledger, and gated consent
 
 Publishing graded builds on Hugging Face (#137) needs three things settled
@@ -4678,6 +4697,121 @@ The task check passes as before, with more replies identical to fp32's
 - **An online Hadamard before down_proj** (QuaRot's R4) to flatten its
   input: the scales alone fix the measured loss, and R4 changes the
   weights GPTQ quantises.
+
+## D56 — A model served off the Neural Engine isn't compiled or graded there
+D31 lets a manifest serve a model on the GPU or the CPU. Twelve registry
+models are served on the GPU, all classifiers: the zero-shot NLI models
+on DeBERTa-v3, RoBERTa, BGE-M3, ModernBERT and MiniLM backbones,
+GLiNER2.5-Decide and agent-jev. Their ANE path grades worse, runs slower,
+or is over the ANE's weight limit (D32; MODELS.md). The tooling still
+compiled every one of them for the ANE, every time it converted or graded
+it:
+- the converters loaded each bucket on CPU_AND_NE as a reported path, read
+  its ANE compute plan for the installed manifest's
+  `[placement.alternatives]` (D38), and compared the shared-weights build
+  with the separate one on the ANE too (D49);
+- the parity suite read every bucket's compute plan for
+  `.cpuAndNeuralEngine` and ran the model's ane path in two processes
+  (D26);
+- the release gate's `--paths all` served the ANE path wherever
+  models.json held a grade for it.
+
+Each compile for the ANE leaves about one copy of the program's weights in
+the system's ANE cache, which no user can delete
+([design/coreml-cache.md](design/coreml-cache.md#transplanting-a-cache)),
+and a conversion compiles programs at new paths every time. Reconverting
+deberta-v3-large-zeroshot-v2.0-c (served on the GPU, ANE grade F) for
+publishing cost about 9 GB of disk that way before it was stopped, with
+an estimated 15–20 GB more to finish. bge-m3-zeroshot-v2.0-c, whose ANE
+path isn't even servable (1.04 GiB of weights, over D32's limit), would
+cost more.
+
+**Decision.** Where a model is served comes from its committed manifest's
+`compute_units`, the same value the daemon loads it with. It is served on
+the ANE for `cpu_and_ne`, `all`, or no key at all (D14's default), and
+then everything runs as before; an unknown value is an error, as in the
+daemon. Every converter reads it: those built on the recipes
+(`recipes.embedder`, `recipes.classifier`) through the manifest they
+check, and those that build their own gates (fev, julia, laya, gliner2,
+agentjev, nli) through `ClassifierGates.paths(manifest.served_path(…))`;
+gates that name no served path are treated as ANE-served. For a model
+served on `cpu_and_gpu` or `cpu_only`, nothing in conversion or grading
+compiles a program for the ANE:
+- **The converters** (`tools/sidekick_convert`) don't load its buckets on
+  the ANE, read no ANE compute plan (the served path's plan is still read
+  and recorded), and compare the shared-weights build on CPU_ONLY and
+  CPU_AND_GPU only. Each bucket's report records the ANE path as not
+  graded, with the reason.
+- **The parity suite** reads no compute plan for its buckets (its plan is
+  read for `.cpuAndNeuralEngine`; each bucket's program and weights hashes
+  are still recorded, which the checksum ledger matches builds by) and
+  runs no ane worker. Its report lists the ane path under `not_graded`,
+  with the reason.
+- **The release gate** never serves such a model on coreml-ane, even
+  where models.json holds a grade for it from an earlier build. A
+  baselined coreml-ane entry it leaves out isn't a failure, but its PASS
+  line counts it ("N not run (D56)"), and it refuses `--update-baseline`
+  with the override below, which would baseline a path later runs never
+  check.
+- `tools/measure_classifier.py` leaves the ANE out of its default paths.
+
+The ANE path is recorded as not graded, not as a failing grade:
+- **The checksum ledger** records it beside the build's letters, as a
+  grade with no letter and the report's reason
+  ([PUBLISHING.md](PUBLISHING.md#the-checksum-ledger)).
+- **A model card** says "Neural Engine not graded" for that build, with a
+  note linking here, and doesn't fill the gap with another build's ANE
+  grade from models.json; its summary says the build is graded on every
+  path it runs on but the Neural Engine, when nothing on the card has a
+  letter for it. A letter for the same files, from a report runs.toml
+  still describes, wins over "not graded".
+- **models.json** has no row for the path, since nothing was measured;
+  the served path's row says why in its note, unless an older report
+  still gives the path a row. A hand-written classifier
+  table in MODELS.md may write "not graded" in an ANE cell, and
+  `models_table.py --check` then requires that models.json has no row
+  for it.
+
+**The override.** `--grade-unserved-ane`, on every converter, the parity
+suite and the release gate (on `measure_classifier.py`, naming `ane` in
+`--paths`), loads and grades the ANE path anyway, for someone
+investigating whether a GPU-served model could move to the ANE.
+
+**Consequences.**
+- **The ANE path of a GPU- or CPU-served model is no longer graded**, so
+  an operator who moves such a model onto the ANE (D38) runs it on an
+  ungraded path, and without a recorded placement for it (`/v1/models`
+  reports one there only from a live plan read, `report_compute_plans`).
+  That is acceptable: these models were taken off the ANE because their
+  ANE path graded worse, ran slower or couldn't be served at all, those
+  grades stay published for the builds they graded, and anyone who needs
+  the path measured has the override.
+- **Existing grades stay as they are.** Ledger entries keep their ANE
+  letters, models.json keeps its rows for as long as docs/data/runs.toml
+  describes the reports they came from, and cards show them as before. A
+  build converted and graded under this decision has no ANE grade of its
+  own; while an older build's ANE row is still in models.json, that
+  build's card lists it in its Fidelity table as graded on files it can't
+  confirm, beside this build's "not graded". A regrade replaces a
+  build's older ANE grade only when the older report is taken out of
+  runs.toml ([PUBLISHING.md](PUBLISHING.md#the-checksum-ledger) says
+  how).
+- **The ANE weight limit (D32) is unaffected:** it measures weight files
+  on disk, which compiles nothing.
+- **On an Intel Mac** the ane path was already skipped for want of a
+  Neural Engine; that skip isn't recorded as not graded, since it says
+  nothing about the build.
+
+**Rejected.**
+- **A per-model flag in models.toml:** a second source of truth that
+  could disagree with the manifest the daemon actually serves.
+  models.toml's `served` already mirrors the manifest, and the release
+  gate, which reads it, checks before any model runs that it names the
+  path each committed manifest serves (and its tests check the committed
+  data in CI).
+- **Treating `--paths ane` as the parity suite's override:** a run
+  usually covers every model in a directory, so naming the path would
+  compile every GPU-served model in it for the ANE.
 
 ## Hardware verification status
 

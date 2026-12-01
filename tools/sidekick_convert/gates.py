@@ -11,7 +11,10 @@ checkpoint's own unpadded forward), and a Core ML phase, run on the compiled
 artifact:
 - the compute plan (plan.gate: ane_check's verdict, D24);
 - accuracy per compute path, with CPU_AND_NE being what sidekick serves and
-  CPU_ONLY a second, independent execution of the same graph;
+  CPU_ONLY a second, independent execution of the same graph (a classifier
+  is gated on the path its manifest serves; one served off the ANE isn't
+  loaded on the ANE at all, and its ANE path is reported as not graded,
+  D56);
 - pad invariance: the same input with random pad ids must give the same
   output, which catches a dropped attention mask (D25) or a mixer that reads
   pad states (D19);
@@ -27,7 +30,7 @@ import time
 import numpy as np
 
 from . import plan as _plan
-from .core import GateFailure, purge_coreml_cache
+from .core import ANE_UNITS, GateFailure, ane_not_graded, purge_coreml_cache
 from .metrics import activate, cosine, finite, largest, max_abs_diff, worst
 
 PATHS = {"CPU_AND_NE": "CPU_AND_NE", "CPU_ONLY": "CPU_ONLY"}
@@ -89,6 +92,25 @@ class EmbeddingGates:
     pad_min_cos: float = 0.99999
     plan_min_ane: float = 0.8
     pad_id_range: tuple = (1000, 30000)
+    served: str = None  # the compute units the manifest serves with (recipes.embedder); default: the ANE
+
+    def units(self):
+        """The compute units the model is served with, which its compute plan
+        is read for."""
+        return self.served or "CPU_AND_NE"
+
+    @property
+    def plan_required(self):
+        """The compute plan (and the ANE weight limit) gates only a model
+        served on the ANE; one served elsewhere has its plan reported."""
+        return self.units() in ANE_UNITS
+
+    def _paths(self):
+        """{path: parity gate}: `parity`, plus the served path at the ANE's
+        gate where `parity` doesn't name it."""
+        paths = dict(self.parity)
+        paths.setdefault(self.units(), self.parity.get("CPU_AND_NE", 0.999))
+        return paths
 
     def torch(self, wrapper, seq, cases, ports):
         w = worst(cosine(c.ref, _run_torch(wrapper, c.feed(seq, ports), ports)) for c in cases)
@@ -101,9 +123,15 @@ class EmbeddingGates:
         return f"fp32 wrapper vs the checkpoint, worst cosine {r.get('fp32', float('nan')):.7f}"
 
     def coreml(self, compiled, seq, cases, job, timing):
-        out = {"plan": _plan.gate(compiled, self.plan_min_ane)}
+        out = {"plan": _plan.gate(compiled, self.plan_min_ane) if self.plan_required
+               else _plan.report(compiled, self.units())}
         padded = next((c for c in cases if c.n < seq), None)
-        for path, gate in self.parity.items():
+        not_graded = ane_not_graded(job)
+        for path, gate in self._paths().items():
+            if not_graded and path in ANE_UNITS:
+                # loading it there would compile it for the ANE (D56)
+                out[path] = {"not_graded": not_graded}
+                continue
             m = _model(compiled, path)
             outs = [m.predict(c.feed(seq, job.ports))[job.output][0] for c in cases]
             if not all(finite(o) for o in outs):
@@ -134,9 +162,11 @@ class EmbeddingGates:
         return out
 
     def describe_coreml(self, r):
-        lines = [_plan.describe(r["plan"])] if "plan" in r else []
-        for path in self.parity:
-            if path in r:
+        lines = [_plan.describe(r["plan"])] if r.get("plan") else []
+        for path in self._paths():
+            if path in r and "not_graded" in r[path]:
+                lines.append(f"[{path}] not graded: {r[path]['not_graded']}")
+            elif path in r:
                 p = r[path]
                 lines.append(f"[{path}] n={p['n']} parity cos={p['worst']:.6f}"
                              + (f" pad {p['pad']:.7f}" if "pad" in p else "")
@@ -169,7 +199,9 @@ class ClassifierGates:
     `plan_required` makes the compute plan a gate (every heavy op and
     `plan_min_ane` of all ops on the ANE). Without it the plan is only
     reported, for a model served off the ANE; `paths()` builds the paths
-    from the manifest's served path."""
+    from the manifest's served path. For a model served off the ANE, a
+    CPU_AND_NE (or ALL) path is skipped and recorded as not graded unless
+    the job sets grade_unserved_ane (core.ane_not_graded, D56)."""
     fp32_tol: float = 1e-3
     activation: str = "softmax"
     margin: float = 0.05
@@ -247,7 +279,12 @@ class ClassifierGates:
         out = {"plan": _plan.gate(compiled, self.plan_min_ane) if self.plan_required
                else _plan.report(compiled, self.units())}
         padded = next((c for c in cases if c.n < seq), None)
+        not_graded = ane_not_graded(job)
         for path in tuple(self.gated_paths) + tuple(self.report_paths):
+            if not_graded and path in ANE_UNITS:
+                # loading it there would compile it for the ANE (D56)
+                out[path] = {"not_graded": not_graded}
+                continue
             m = _model(compiled, path)
             flips, ties, dps, dls = 0, 0, [], []
             for c in cases:
@@ -286,7 +323,9 @@ class ClassifierGates:
     def describe_coreml(self, r):
         lines = [_plan.describe(r["plan"])] if r.get("plan") else []
         for path in tuple(self.gated_paths) + tuple(self.report_paths):
-            if path in r:
+            if path in r and "not_graded" in r[path]:
+                lines.append(f"[{path}] not graded: {r[path]['not_graded']}")
+            elif path in r:
                 p = r[path]
                 lines.append(f"[{path}] n={p['n']} max |dp| {p['dp_max']:.4f} max |dlogit| {p['dlogit_max']:.3f} "
                              f"flips {p['flips']} near-ties {p['near_ties']}"

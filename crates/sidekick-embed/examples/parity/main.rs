@@ -8,9 +8,14 @@
 //!
 //! 1. reads the compute plan of every bucket before anything predicts, and
 //!    fails a model the ANE would reject (such artifacts can abort the
-//!    process at predict time);
+//!    process at predict time). A model served off the ANE (`cpu_and_gpu`,
+//!    `cpu_only`) has no plan read, since reading one compiles it for the
+//!    ANE (D56);
 //! 2. runs the corpus through sidekick's product path on `.cpuOnly`,
-//!    `.cpuAndGPU` and `.cpuAndNeuralEngine`, each in its own process. For
+//!    `.cpuAndGPU` and `.cpuAndNeuralEngine`, each in its own process; the
+//!    last only for a model served on the ANE, or under
+//!    `--grade-unserved-ane`, and the report records an ane path left out
+//!    as not graded, with why (D56). For
 //!    embedders that is prefix, tokenizer, truncation, bucketing, padding,
 //!    prediction, pooling and normalization; for classifiers, the input
 //!    builder (laya's format included), bucketing, padding and prediction;

@@ -102,7 +102,7 @@ from safetensors.torch import load_file
 from transformers import ModernBertConfig, ModernBertModel, PreTrainedTokenizerFast
 
 from convert_laya import GATE_STATES
-from sidekick_convert import cli, core, tokenizer
+from sidekick_convert import cli, core, manifest, tokenizer
 from sidekick_convert.backbones import modernbert
 from sidekick_convert.calibrate import linear_maxima
 from sidekick_convert.gates import ClassifierGates
@@ -267,8 +267,9 @@ def main():
     job = core.Job(
         name="julia-1", buckets=buckets, ports=ports, output=head.output, make_wrapper=make_wrapper,
         example=example, evaluation=cases_for(items, refs),
-        gates=ClassifierGates(fp32_tol=FP32_TOL, margin=MARGIN, dp_gate=DP_GATE, gated_paths=("CPU_AND_NE",),
-                              report_paths=("CPU_ONLY",), pad_value=PAD_LOGIT, pad_id_range=(1000, 40000)),
+        # the manifest's served path gated (the ANE: CPU_AND_NE gated, CPU_ONLY reported), D56 for any other
+        gates=ClassifierGates(fp32_tol=FP32_TOL, margin=MARGIN, dp_gate=DP_GATE, pad_value=PAD_LOGIT,
+                              pad_id_range=(1000, 40000), **ClassifierGates.paths(manifest.served_path(man))),
         install_files=[(MANIFEST, "classifier.toml")], landing_required=True, gate_cases="landing",
         timing=args.time, **cli.job_options(args))
     core.run(job, install_dir)

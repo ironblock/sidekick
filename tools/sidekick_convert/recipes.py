@@ -9,13 +9,30 @@ its backbone. `causal_lm()` makes a causal_lm.Job instead, for the
 decoder's own pipeline.
 """
 
+import dataclasses
 from pathlib import Path
 
 from . import manifest as _manifest
 from . import tokenizer as _tok
-from .core import Case, Evaluation, Job, FUSED_ATTENTION, text_ports
+from .core import ANE_UNITS, Case, Evaluation, Job, FUSED_ATTENTION, text_ports
 from .gates import ClassifierGates, EmbeddingGates
 from .wrapper import compose
+
+
+def served_gates(gates, m):
+    """`gates` for the path manifest `m` serves (its `compute_units`), where
+    that is off the Neural Engine and the gates don't already name a served
+    path: an embedder's served path gated beside its parity paths, a
+    classifier's served path gated and the rest reported (ClassifierGates.paths),
+    and either way nothing compiled for the ANE (D56). A model served on the
+    ANE keeps its gates exactly as given."""
+    served = _manifest.served_path(m)
+    if served in ANE_UNITS or gates.served is not None:
+        return gates
+    if isinstance(gates, ClassifierGates):
+        return dataclasses.replace(gates, **ClassifierGates.paths(
+            served, report=tuple(dict.fromkeys(tuple(gates.gated_paths) + tuple(gates.report_paths)))))
+    return dataclasses.replace(gates, served=served)
 
 
 def evaluation(backbone, head, tok, texts, max_len, pairs=None, truncate=False):
@@ -50,7 +67,7 @@ def embedder(*, model_id, src, buckets, backbone, head, tok, texts, calibration=
              forbid_ops=frozenset({FUSED_ATTENTION}), rewrites=(), strict_max_seq_len=True,
              truncate=False, negative_control=False, timing=False, int8_embedding=False,
              ignore_ane_weight_cap=False, chunks=None, chunk_identity_all=False, shared_weights=True,
-             format="coreml", onnx_weights="fp32", keep_packages=None):
+             format="coreml", onnx_weights="fp32", keep_packages=None, grade_unserved_ane=False):
     """An embedding job; installs examples/manifests/<model_id>/manifest.toml.
     `rewrites` (functions of the backbone) run after the fp32 references are
     computed from the unmodified checkpoint. For `format="onnx"` they don't
@@ -75,20 +92,21 @@ def embedder(*, model_id, src, buckets, backbone, head, tok, texts, calibration=
     make_wrapper, example = compose(backbone, head, ports)
     return Job(name=model_id, buckets=buckets, ports=ports, output=head.output, make_wrapper=make_wrapper,
                example=example, evaluation=cases,
-               gates=gates or EmbeddingGates(pad_id_range=(1000, min(30000, backbone.vocab_size))),
+               gates=served_gates(gates or EmbeddingGates(pad_id_range=(1000, min(30000, backbone.vocab_size))), m),
                calibration=calibration, forbid_ops=frozenset(forbid_ops) | backbone.forbid_ops,
                install_files=[(path, "manifest.toml")],
                negative_control=negative_control, timing=timing, int8_embedding=int8_embedding,
                ignore_ane_weight_cap=ignore_ane_weight_cap, chunks=chunks, chunk_identity_all=chunk_identity_all,
                shared_weights=shared_weights, backbone=backbone, head=head, format=format, onnx_weights=onnx_weights,
-               keep_packages=keep_packages)
+               keep_packages=keep_packages, grade_unserved_ane=grade_unserved_ane)
 
 
 def classifier(*, model_id, src, buckets, backbone, head, tok, texts=None, pairs=None, calibration=None,
                gates=None, gate_overrides=None, expected_problem_type=None, rewrites=(),
                strict_max_seq_len=True, landing_required=True, negative_control=False, timing=False,
                int8_embedding=False, ignore_ane_weight_cap=False, chunks=None, chunk_identity_all=False,
-               shared_weights=True, format="coreml", onnx_weights="fp32", keep_packages=None):
+               shared_weights=True, format="coreml", onnx_weights="fp32", keep_packages=None,
+               grade_unserved_ane=False):
     """A classification job; installs examples/classifiers/<model_id>/classifier.toml.
     The gates compare outputs after the manifest's activation; `gate_overrides`
     adjusts ClassifierGates' thresholds. `rewrites` run after the fp32
@@ -116,14 +134,14 @@ def classifier(*, model_id, src, buckets, backbone, head, tok, texts=None, pairs
     make_wrapper, example = compose(backbone, head, ports)
     return Job(name=model_id, buckets=buckets, ports=ports, output=head.output, make_wrapper=make_wrapper,
                example=example, evaluation=cases, forbid_ops=frozenset({FUSED_ATTENTION}) | backbone.forbid_ops,
-               gates=gates or ClassifierGates(**{"activation": activation,
-                                                 "pad_id_range": (1000, min(30000, backbone.vocab_size)),
-                                                 **(gate_overrides or {})}),
+               gates=served_gates(gates or ClassifierGates(**{"activation": activation,
+                                                              "pad_id_range": (1000, min(30000, backbone.vocab_size)),
+                                                              **(gate_overrides or {})}), m),
                calibration=calibration, install_files=[(path, "classifier.toml")],
                negative_control=negative_control, timing=timing, landing_required=landing_required,
                int8_embedding=int8_embedding, ignore_ane_weight_cap=ignore_ane_weight_cap, chunks=chunks,
                chunk_identity_all=chunk_identity_all, shared_weights=shared_weights, backbone=backbone,
-               head=head, keep_packages=keep_packages)
+               head=head, keep_packages=keep_packages, grade_unserved_ane=grade_unserved_ane)
 
 
 CAUSAL_LM = {
