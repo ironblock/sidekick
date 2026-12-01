@@ -73,7 +73,9 @@ used), `answer_only` (one of the options), `answer_only_number`,
 A refusal (the model's guardrails: HTTP 400 `content_filter`) scores zero,
 and the refusal rate is reported per family. Every score has a bootstrap
 95% confidence interval over items (2,000 resamples), and each open model's
-difference from Foundation Models is paired over items.
+difference from Foundation Models is paired over items, as is each LFM3-1.7B
+and Aion-1.0-Instruct-2.3B row's difference from its MiniCPM5-2B control on
+the same stack.
 
 Latency is measured from the client: time to the first streamed answer
 token (after any thinking), total time, and the output tokens the server
@@ -112,15 +114,19 @@ LFM3-1.7B's chat template opens a `<think>` block by default, and
 `enable_thinking: false` closes it empty in the generation prompt. Its rows
 and the MiniCPM5-2B controls beside them were measured later in October
 2026, on the same Mac and macOS, from sidekick 0.17.0, both models on the
-same PyTorch stack. MiniCPM5-2B there scores within a point of its MLX row on
-every family, so the stack doesn't move the scores; only the latency
-differs. LFM3 ran with thinking off; with thinking on, with 4,096 tokens of
-headroom over each family's limit for it (5 of 400 requests still ran out
-thinking); and with thinking capped at 512 tokens (budget forcing, as for
-K2-Horizon). With thinking off it sometimes thinks anyway, without an
-opening tag: a draft, a `</think>`, then the answer again (26 of 400
-replies). The scorer takes a reply's answer from after its last closing
-tag, as a reasoning parser would.
+same PyTorch stack. MiniCPM5-2B there is within 0.3 points of its MLX row
+on every family's headline metric but free-form tag recall, which is 1.3
+points higher, and its other metrics differ by up to 5 points (free-form
+tags in format: 78% against 83%), so the stack moves the scores little; the
+latency differs. LFM3 ran with thinking off; with thinking on, with 4,096
+tokens of headroom over each family's limit for it (5 of 400 requests still
+reached the limit: 4 while thinking, with no answer, and 1 partway through
+its JSON answer); and with thinking capped at 512 tokens (budget forcing,
+as for K2-Horizon). With thinking off it sometimes thinks anyway, without an
+opening tag: a draft, a `</think>`, then the answer again (25 of 400
+replies; one more opens a `<think>` block of its own and reaches its token
+limit inside it). The scorer takes a reply's answer from after its last
+closing tag, as a reasoning parser would.
 
 Aion-1.0-Instruct-2.3B has no thinking mode. Its chat template opens every
 system prompt with a model identity, a knowledge cutoff and today's date.
@@ -338,6 +344,18 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | LFM3-1.7B, thinking on, guided JSON (llguidance) − LFM3-1.7B, thinking on | +0 (+0 to +0) | +0 (+0 to +0) | -0 (-1 to +0) | +0 (+0 to +0) |
 | Aion-1.0-Instruct-2.3B, guided JSON (llguidance) − Aion-1.0-Instruct-2.3B | +15 (+7 to +24) | +86 (+79 to +94) | -1 (-4 to +1) | +14 (+6 to +22) |
 
+**Difference from the open-model control** (the control model with the same requests on the same serving stack, paired over items, points)
+
+| Row | Control | titles rouge_l | titles format_ok | tags_vocab f1 | tags_vocab schema_valid | tags_free concept_recall | tags_free format_ok | extraction item_field_acc | extraction schema_valid | instructions all_checks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| LFM3-1.7B, thinking off | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | -5 (-10 to -0) | -54 (-65 to -42) | +2 (-4 to +10) | -16 (-26 to -6) | +12 (+6 to +19) | -10 (-24 to +4) | +3 (-3 to +9) | -9 (-15 to -2) | -18 (-26 to -9) |
+| LFM3-1.7B, thinking off, guided JSON (llguidance) | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | – | – | +3 (-3 to +9) | +0 (+0 to +0) | – | – | +8 (+4 to +12) | +0 (+0 to +0) | – |
+| LFM3-1.7B, thinking on | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | -2 (-7 to +3) | +0 (+0 to +0) | +13 (+6 to +21) | +2 (+0 to +6) | +33 (+27 to +40) | +14 (+2 to +25) | +4 (-3 to +11) | -6 (-12 to -1) | +1 (-2 to +5) |
+| LFM3-1.7B, thinking on, guided JSON (llguidance) | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | – | – | +12 (+6 to +20) | +0 (+0 to +0) | – | – | +4 (-3 to +11) | -6 (-12 to -1) | – |
+| LFM3-1.7B, thinking capped at 512 tokens | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | -1 (-6 to +4) | -4 (-9 to +0) | +16 (+10 to +23) | +1 (-2 to +5) | +32 (+26 to +38) | -15 (-30 to -1) | +7 (+2 to +13) | -5 (-10 to -1) | +0 (-5 to +5) |
+| Aion-1.0-Instruct-2.3B | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | -10 (-14 to -6) | -32 (-42 to -22) | -30 (-39 to -20) | -84 (-91 to -75) | +18 (+12 to +24) | -2 (-16 to +11) | -4 (-10 to +2) | -14 (-22 to -6) | -8 (-14 to -2) |
+| Aion-1.0-Instruct-2.3B, guided JSON (llguidance) | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | – | – | -15 (-22 to -8) | +0 (+0 to +0) | – | – | -6 (-12 to +1) | +0 (+0 to +0) | – |
+
 **Latency** (median time to the first answer token / median total, seconds; mean output tokens, thinking included; decode rate is the median of (tokens − 1) / (total − first token))
 
 | Row | titles | tags_vocab | tags_free | extraction | instructions | Decode tok/s |
@@ -439,34 +457,43 @@ high effort, capped at 512 thinking tokens, it is the best row on tags
 fields left out) and instruction answers (93%), at 4–8 s a request on
 PyTorch: 200–350 thinking tokens before each answer.
 
-**LFM3-1.7B beats MiniCPM5-2B only with its thinking, at 10–40 s a
-request.** Paired with MiniCPM5-2B on the same PyTorch stack:
+**LFM3-1.7B beats MiniCPM5-2B only with its thinking, at 10–41 s a
+request.** Paired with MiniCPM5-2B on the same PyTorch stack (the
+open-model control table in [Results](#results)):
 
 - Thinking off, it is behind on titles (46% in format, −54 points, −65 to
   −42) and on the instruction prompts (80% pass, −18, −26 to −9). It is
   level on fixed-vocabulary tags (+2 F1, −4 to +10) and extraction (+3, −3
   to +9), and ahead on free-form tag recall (+12, +6 to +19). It fills in
-  most fields the text doesn't state: 17% left out, against 87%.
+  most fields the text doesn't state: 17% left out, against 87%. Length
+  costs it the titles: 22 of 80 run to the 32-token limit, against 0 for
+  MiniCPM5-2B, and 41 of the 43 out of format are over 6 words.
   Constrained decoding makes its JSON valid and lifts extraction to 97%
   (+8 over MiniCPM5-2B guided, +4 to +12), still filling in absent fields.
 - Thinking on, it is ahead on fixed-vocabulary tags (89 F1, +13, +6 to
   +21) and free-form tags (66% recall, +33), level on titles, extraction
   (+4, −3 to +11) and instructions (99%), and leaves 84% of absent fields
   out: 81% of extraction items exactly right, the most of any row. It
-  thinks for 470–1,600 tokens on average (up to 4,352) before answering.
-  Guided generation changes nothing here: the thinking is the same, and the
-  answers after it were already valid JSON.
+  thinks for 470–1,600 tokens on average before answering, and for up to
+  4,093 in a reply that finished. Guided generation changes nothing here:
+  the thinking is the same, and the answers after it were already valid
+  JSON.
 - Capped at 512 thinking tokens, it keeps the tag scores (92 F1, +16; 65%
   recall, +32) and extraction (96%, +7, +2 to +13), at a median 10–16 s a
-  request instead of 10–41 s. Almost every request reaches the cap, and it then
+  request instead of 10–41 s. 305 of 400 requests (76%) reach the cap:
+  every title and free-form tag request, 72 of 80 extraction requests, 49
+  of 80 fixed-vocabulary tag requests and 24 of 80 instruction prompts.
+  After the forced close, 13 of the 80 extraction replies go on reasoning
+  in prose until the token limit, and 2 of those don't parse; it also
   leaves fewer absent fields out (44%).
 
 **Aion-1.0-Instruct-2.3B is behind MiniCPM5-2B on titles, fixed-vocabulary
 tags and instructions, guided or not, and fills in absent fields.** Paired
-with MiniCPM5-2B on the same PyTorch stack:
+with MiniCPM5-2B on the same PyTorch stack (the open-model control table in
+[Results](#results)):
 
 - It doesn't keep to the prompt's limits: 68% of titles in format (−32
-  points, −42 to −22; ROUGE-L −10, −15 to −6), most of the rest longer than
+  points, −42 to −22; ROUGE-L −10, −14 to −6), most of the rest longer than
   6 words or written as a sentence, and 10 of 15 `max_words` instruction
   checks against 15 of 15. Instruction prompts pass all checks 90% of the
   time (−8, −14 to −2), and 76% of answers are correct against 90%.
@@ -475,7 +502,7 @@ with MiniCPM5-2B on the same PyTorch stack:
   −30, −39 to −20), and 11 of 80 extraction replies are invalid (an `os` or
   `payment_method` outside its enum, or `null` for a field the prompt says
   to leave out). Constrained decoding makes every reply valid but leaves
-  it behind on tags: 62 F1 (−15 against MiniCPM5-2B guided, −23 to −8),
+  it behind on tags: 62 F1 (−15 against MiniCPM5-2B guided, −22 to −8),
   giving 2–3 tags a text where MiniCPM5-2B gives 1–2.
 - Its extraction field accuracy is 84% (−4, −10 to +2; guided 83%, −6, −12
   to +1), but it fills in fields the text doesn't state (an in-person event
@@ -488,9 +515,7 @@ Its replies are longer for the same content: 8 title tokens on average
 against 4, and extraction JSON indented over several lines (59 tokens
 against 47). Both models ran on the same bf16 PyTorch stack with the same
 requests, so the gap is the model's, not something a conversion would
-change. It is not worth converting: at 2.29B parameters its weights are
-about MiniCPM5-2B's size, so it would take MiniCPM5-2B's place within the
-Neural Engine's weight budget without matching it.
+change.
 
 **Latency.** Foundation Models starts a plain-text reply in 0.5–0.7 s and
 returns guided JSON whole in 1.0 s (tags) to 1.7 s (extraction). On the GPU
@@ -533,6 +558,23 @@ to: the case for one is extraction, where all but the floor beat it.
   its JSON valid without making it more accurate.
 - **SmolLM3-3B** extracts well (92%) but doesn't keep to formats without
   thinking; **SmolLM2-360M** is not usable for this work.
+- **LFM3-1.7B is not supported for now.** It beats MiniCPM5-2B only with
+  its thinking on, hundreds of tokens before each answer, and with thinking
+  off, the mode short structured replies need, it is behind on titles and
+  instructions (see [Findings](#findings)). Its licence, the LFM Open
+  License v1.0, is [tier 3](PUBLISHING.md#what-is-published-licence-tiers),
+  so sidekick wouldn't publish a build. Much of its advertised strength is
+  tool calling, which the chat route doesn't support yet
+  ([#209](https://github.com/ironblock/sidekick/issues/209)). And the
+  [causal-LM converter](CONVERTING.md#causal-language-models) takes Llama
+  checkpoints, where LFM3 has short convolutions with their own decode
+  state, sliding-window attention and QK norms. Worth revisiting with tool
+  calling or a long-context use.
+- **Aion-1.0-Instruct-2.3B is not worth converting.** It is behind
+  MiniCPM5-2B on titles, fixed-vocabulary tags and instructions, guided or
+  not, and fills in absent fields (see [Findings](#findings)). At 2.29B
+  parameters, about MiniCPM5-2B's size, it would take MiniCPM5-2B's place
+  in the Neural Engine's weight budget without matching it.
 
 Foundation Models still does better at keeping to a format and an
 instruction (titles, length limits, reply language, answer-only replies),
