@@ -266,10 +266,11 @@ commit is tagged with that release, so it is a versioned artifact, like the
 release notes in docs/releases/, which pin their links the same way. The
 docs at that tag describe the fetch and the daemon the card's "Needs
 sidekick X.Y.Z or later" names, and a heading renamed after the release
-can't break a published card. The cost: a card is staged on the release's
-version bump and the tag is cut before the repository is made public, or
-its links 404 until then. `model_card.py --check` resolves every link
-against the working tree, which is what that tag will hold.
+can't break a published card. The cost: a card names a tag that doesn't
+exist yet when it is uploaded, so its repository stays private until the
+release is cut ([Publishing a build](#publishing-a-build) gives the
+order). `model_card.py --check` resolves every link against the working
+tree, which is what that tag will hold.
 
 ## Licence files
 
@@ -453,29 +454,51 @@ enforce use, and a copy made after download isn't gated.
 
 ## Publishing a build
 
-Not automated yet; for the first uploads:
+Not automated yet. A build is published with a sidekick release, in this
+order, because each step needs the one before it:
 
-1. The model's tier is 1, 2a or 2b in licences.toml, and its build passes
-   the release gate (graded on every path it serves).
-2. `ledger.py add <build> --reports <reports>`: the build is in the ledger
-   with its grades, and `ledger.py verify` passes on the directory to be
-   uploaded.
-3. `model_card.py MODEL --build ID --ref vX.Y.Z --out <staging>`, with the release that publishes it (its links point at that
-   tag). It writes the card, the checksum files, `LICENSE` and any
-   `NOTICE` ([Licence files](#licence-files)); then add the documents
-   `ship_copies` names and the files `ship_files` names (from the source
-   repository at its pinned revision).
-   Cut the sidekick release before the repository is made public.
-4. Upload `<staging>` and the build directory (as `<variant>/`) with the
-   Hugging Face CLI, into the `sidekickd` organization with a token that
-   has write access to it; for tier 2b, set the
-   repository to gated, automatic approval, before the first upload of
-   weights.
-5. **First upload only:** confirm the Hub stored a shared weights file once
-   (the repository's storage use against the sum of distinct file sizes);
-   if not, re-upload with each distinct file at its first path only.
-6. Tag the repository commit `sidekick-vX.Y.Z`, and record it:
-   `ledger.py published ID --repo ... --revision ... --sidekick X.Y.Z`.
-   Then run `tools/models_table.py --docs`, which lists the build in
-   MODELS.md's [Published builds](MODELS.md#published-builds); CI fails
-   until the list matches the ledger.
+- the upload's `published` record has to be in the release: the ledger
+  is compiled into sidekickd, and a plain `sidekickd fetch <model>` finds
+  the repository and revision only through that record;
+- the card's links point at the release's tag ([Model
+  cards](#model-cards)), which doesn't exist until the release is cut.
+
+So the repository is uploaded private, recorded in the release, and made
+public only once the release is out:
+
+1. **Prepare.** The model's tier is 1, 2a or 2b in licences.toml, and its
+   build passes the release gate (graded on every path it serves).
+   `ledger.py add <build> --reports <reports>` puts the build in the
+   ledger with its grades, and `ledger.py verify` passes on the directory
+   to be uploaded. `model_card.py MODEL --build ID --ref vX.Y.Z --out
+   <staging>`, with the release that will publish it, writes the card,
+   the checksum files, `LICENSE` and any `NOTICE` ([Licence
+   files](#licence-files)); then add the documents `ship_copies` names and
+   the files `ship_files` names (from the source repository at its pinned
+   revision).
+2. **Upload to a private repository.** Create the repository private in
+   the `sidekickd` organization, and upload `<staging>` and the build
+   directory (as `<variant>/`) with the Hugging Face CLI and a token that
+   has write access to the organization. For tier 2b, set the repository
+   to gated, automatic approval ([Consent for tier
+   2b](#consent-for-tier-2b-gated-repositories)), before the first upload
+   of weights.
+3. **First upload only: check storage.** Confirm the Hub stored a shared
+   weights file once (the repository's storage use against the sum of
+   distinct file sizes); if not, re-upload with each distinct file at its
+   first path only.
+4. **Tag the upload.** Tag the repository's commit `sidekick-vX.Y.Z`.
+5. **Record it in the release PR**, the one that bumps the version:
+   `ledger.py published ID --repo sidekickd/NAME --revision <commit>
+   --sidekick X.Y.Z`, then `tools/models_table.py --docs`, which lists
+   the build in MODELS.md's [Published builds](MODELS.md#published-builds)
+   (CI fails until the list matches the ledger).
+6. **Merge the release PR.**
+7. **Cut the sidekick release:** tag `vX.Y.Z` on `main`
+   ([AGENTS.md](../AGENTS.md#branching-and-releases)), which builds and
+   publishes sidekickd with the ledger, and so the record, compiled in.
+8. **Only then make the repository public, as soon as the release
+   workflow succeeds.** Its card's links now resolve, and the release it
+   names can fetch it. Until it is public, a `sidekickd fetch` of the new
+   release gets a 401 from the Hub and shows the hint for a gated
+   repository, which is misleading, so keep that window short.

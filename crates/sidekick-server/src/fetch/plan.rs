@@ -191,7 +191,7 @@ impl Build {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::fetch::pattern::selected;
 
@@ -254,7 +254,7 @@ total = 1
         Build::parse(Kind::Embedder, &text).unwrap()
     }
 
-    const CHAT: &str = r#"id = "minicpm5-2b"
+    pub(crate) const CHAT: &str = r#"id = "minicpm5-2b"
 task = "text-generation"
 interface = "kv-state-1"
 tokenizer = "tokenizer.json"
