@@ -466,19 +466,29 @@ def summary(model, m, manifest, backend, builds, rows):
     dims = f" ({manifest['dims']} dimensions)" if manifest.get("dims") else ""
     held = (f"one build, `{builds[0]['variant']}/`" if len(builds) == 1
             else f"{len(builds)} builds" if builds else "no build yet")
-    # paths the builds' grading deliberately left out (D56), where nothing
-    # on the card has a letter for them: not named as paths the build is for
     lettered = {g["path"] for b in builds for g in b["grades"] if g["grade"]} | {r["path"] for r in rows if r["grade"]}
+    # paths the builds' grading deliberately left out (D56), where nothing
+    # on the card has a letter for them
     skipped = [p for p in BACKEND_PATHS[backend]
                if p not in lettered and any(p in ungraded_paths(b) for b in builds)]
+    but = ""
     if m["task"] == "chat":
         where = "for Apple silicon's Neural Engine"
     elif backend == "coreml":
-        where = "for Apple silicon's " + and_list([PATH_NAME[p] for p in BACKEND_PATHS[backend] if p not in skipped])
+        # The paths sidekick runs it on, the served one first: the Neural
+        # Engine only for a model served there (D56). A Neural Engine grade
+        # for a model served elsewhere is an option an operator can choose
+        # (D38), not what the build is for.
+        served = served_path(m, manifest, backend)
+        paths = [p for p in BACKEND_PATHS[backend] if p != "coreml-ane" or served == "coreml-ane"]
+        where = "for Apple silicon's " + and_list([PATH_NAME[p] for p in sorted(paths, key=lambda p: p != served)])
+        if served != "coreml-ane" and "coreml-ane" in lettered:
+            but = ", and on the Neural Engine, which an operator can choose instead"
+        elif skipped:
+            but = (f"; sidekick doesn't serve it on the {' or '.join(PATH_NAME[p] for p in skipped)}, "
+                   "so it isn't graded there")
     else:
         where = "for ONNX Runtime's CPU backend on macOS and Linux"
-    but = (f"; sidekick doesn't serve it on the {' or '.join(PATH_NAME[p] for p in skipped)}, so it isn't graded there"
-           if skipped else "")
     return (f"[{repo}]({hf_url(repo, rev)}), {article(m['family'])} {m['family']} {what}{dims}, converted to "
             f"{BACKEND_NAME[backend]} by [sidekick]({GITHUB}) {where}. This repository holds {held}, "
             f"graded against the original model on every compute path it runs on{but}.")
@@ -489,8 +499,11 @@ def and_list(items):
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
-# Acronyms said as words, which take the article of their sound ("a BERT").
-SPOKEN_ACRONYMS = {"BERT"}
+# Acronyms said as words, which take the article of their sound ("a BERT",
+# "a FEVER"): those among the model, family and dataset names in
+# docs/data/models.toml and licences.toml. Any other run of capitals is
+# read letter by letter ("an MNLI", "an MS MARCO").
+SPOKEN_ACRONYMS = {"BERT", "COCO", "FEVER", "MARCO", "MIRACL", "SPECTER", "WANLI"}
 # Words whose first vowel letter is sounded otherwise: a "yoo" or "wuh" sound
 # takes "a", a silent h takes "an".
 A_BEFORE_VOWEL = ("uni", "use", "usu", "eu", "one", "once")

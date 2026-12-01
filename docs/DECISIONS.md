@@ -4759,12 +4759,12 @@ The ANE path is recorded as not graded, not as a failing grade:
 - **The checksum ledger** records it beside the build's letters, as a
   grade with no letter and the report's reason
   ([PUBLISHING.md](PUBLISHING.md#the-checksum-ledger)).
-- **A model card** says "Neural Engine not graded" for that build, with a
-  note linking here, and doesn't fill the gap with another build's ANE
-  grade from models.json; its summary says the build is graded on every
-  path it runs on but the Neural Engine, when nothing on the card has a
-  letter for it. A letter for the same files, from a report runs.toml
-  still describes, wins over "not graded".
+- **A model card** follows the served path, in its tags, summary and
+  grades ([PUBLISHING.md](PUBLISHING.md#model-cards) has what each
+  section holds). It reports the Neural Engine as not graded for that
+  build, with a note linking here, and doesn't fill the gap with another
+  build's ANE grade from models.json. A letter for the same files, from a
+  report runs.toml still describes, wins over "not graded".
 - **models.json** has no row for the path, since nothing was measured;
   the served path's row says why in its note, unless an older report
   still gives the path a row. A hand-written classifier

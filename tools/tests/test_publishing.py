@@ -567,6 +567,64 @@ class ModelCardTest(unittest.TestCase):
             model_card.check()
 
 
+# A synthetic zero-shot classifier for card tests, so they don't depend on
+# any registry model's committed data (which changes when a model is regraded).
+SYNTHETIC = "synthetic-nli"
+
+
+def GRADE(path, letter, report="parity-synthetic.json"):
+    return {"path": path, "chip": "Apple M1 Max", "os": "macOS 27.0 (26A428)", "grade": letter, "report": report}
+
+
+def ROW(path, letter, served=False, source="parity-synthetic.json"):
+    """A models.json row for SYNTHETIC."""
+    return {"model": SYNTHETIC, "path": path, "precision": "fp32" if path == "onnx-cpu" else "fp16",
+            "chip": "Apple M1 Max", "os": "macOS 27.0", "runtime": "Core ML", "served": served, "grade": letter,
+            "error_kind": "dp", "error": 0.003, "error_text": "3.0e-3", "ratio": None, "note": None,
+            "source": source}
+
+
+def synthetic_card(compute_units, grades, rows, backend="coreml", family="RoBERTa"):
+    """SYNTHETIC's card, rendered with `--ref v9.9.9`, from one build with
+    `grades` and models.json `rows`, its manifest serving it with
+    `compute_units` (None: the Neural Engine). model_card's inputs are
+    restored afterwards."""
+    from unittest import mock
+    if not model_card.INPUTS:
+        model_card.INPUTS.update(model_card.load_inputs())
+    saved = copy.deepcopy(model_card.INPUTS)
+    source = "example/synthetic-nli@" + "0" * 40
+    variant = "fp32" if backend == "onnx" else "fp16"
+    served = {None: "coreml-ane", "cpu_and_gpu": "coreml-gpu", "cpu_only": "coreml-cpu"}[compute_units]
+    manifest = {"id": SYNTHETIC, "task": "zero-shot-classification", "buckets": [128], "max_seq_len": 512,
+                "classify": {"format": "nli"}}
+    if compute_units:
+        manifest["compute_units"] = compute_units
+    try:
+        inputs = model_card.INPUTS
+        inputs["models"][SYNTHETIC] = {"name": "synthetic-nli", "family": family, "task": "classify",
+                                       "source": source, "served": "onnx-cpu" if backend == "onnx" else served}
+        inputs["licences"][SYNTHETIC] = {
+            "source": source, "licence": "MIT", "licence_sources": ["https://example.com/README.md"],
+            "base_model": "example/synthetic-base@" + "1" * 40, "base_model_licence": "MIT",
+            "base_model_licence_sources": ["https://example.com/base/README.md"], "training_disclosure": "full", "training_data": [], "custom_terms": [],
+            "licence_text": "mit.txt", "concerns": [], "tier": "2a", "reason": "Synthetic.", "unverified": []}
+        inputs["ledger"]["builds"].append({
+            "id": f"{SYNTHETIC}/{backend}/{variant}/000000000000", "model": SYNTHETIC, "source": source,
+            "backend": backend, "variant": variant, "quantization": variant, "buckets": [128], "chunks": 1,
+            "max_seq_len": 512, "layout": "separate", "digest": "0" * 64, "fingerprint": "0" * 12,
+            "produced": {"converter": "tools/convert_nli.py", "converter_commit": None, "coremltools": None,
+                         "torch": None, "python": None, "os": None, "xcode": None, "chip": None, "date": None},
+            "files": [{"sha256": "a" * 64, "size": 10, "paths": ["model_128.mlmodelc/weights/weight.bin"]}],
+            "grades": grades, "published": [], "recorded": "2026-11-30", "evidence": "hashed", "note": None})
+        inputs["results"]["rows"] = [r for r in inputs["results"]["rows"] if r["model"] != SYNTHETIC] + rows
+        with mock.patch.object(model_card, "committed_manifest", return_value=(manifest, "")):
+            return model_card.render(SYNTHETIC, backend=backend, ref="v9.9.9")[0]
+    finally:
+        model_card.INPUTS.clear()
+        model_card.INPUTS.update(saved)
+
+
 class UnservedAneTest(unittest.TestCase):
     """D56: a model served off the Neural Engine has its ANE path recorded
     as not graded, and every consumer says so rather than showing a grade."""
@@ -592,32 +650,23 @@ class UnservedAneTest(unittest.TestCase):
         b["grades"] = b["grades"][:1]
         self.assertEqual(model_card.runs_on(b, rows, "coreml", "coreml-gpu"), "GPU (default) A, Neural Engine F, CPU C")
 
-    def regraded_card(self, model, keep_letter=False, keep_row=False):
-        """`model`'s card as if its build were regraded under D56: its ANE
-        letter replaced by a not-graded record (kept beside it with
-        `keep_letter`, as when the older report stays in runs.toml), and
-        models.json's ANE rows gone unless `keep_row`."""
-        model_card.render(model)
-        saved = copy.deepcopy(model_card.INPUTS["ledger"]), copy.deepcopy(model_card.INPUTS["results"])
-        try:
-            b = next(b for b in model_card.INPUTS["ledger"]["builds"] if b["model"] == model)
-            letters = [g for g in b["grades"] if g["path"] == "coreml-ane"]
-            self.ungraded(b)
-            if keep_letter:
-                b["grades"] += letters
-            if not keep_row:
-                results = model_card.INPUTS["results"]
-                results["rows"] = [r for r in results["rows"]
-                                   if not (r["model"] == model and r["path"] == "coreml-ane")]
-            return model_card.render(model, build_ids=[b["id"]], ref="v9.9.9")[0]
-        finally:
-            model_card.INPUTS["ledger"], model_card.INPUTS["results"] = saved
-
-    # A GPU-served model whose committed build still has its ANE letter.
-    EXAMPLE = "nli-minilm2-l6-h768"
+    def regraded_card(self, keep_letter=False, keep_row=False):
+        """A GPU-served synthetic model's card (see synthetic_card), its
+        build regraded under D56: the ANE path recorded as not graded (an
+        ANE letter kept beside it with `keep_letter`, as when the older
+        report stays in runs.toml), and models.json's ANE row gone unless
+        `keep_row`."""
+        grades = [GRADE("coreml-gpu", "A"), GRADE("coreml-cpu", "C"), {
+            "path": "coreml-ane", "chip": "Apple M1 Max", "os": "macOS 27.0 (26A428)", "grade": None,
+            "not_graded": self.WHY, "report": "parity-d56.json"}]
+        if keep_letter:
+            grades.append(GRADE("coreml-ane", "F", report="parity-old.json"))
+        rows = [ROW("coreml-gpu", "A", served=True), ROW("coreml-cpu", "C")] + (
+            [ROW("coreml-ane", "F", source="parity-old.json")] if keep_row else [])
+        return synthetic_card("cpu_and_gpu", grades, rows)
 
     def test_a_card_says_not_graded_and_links_why(self):
-        card = self.regraded_card(self.EXAMPLE)
+        card = self.regraded_card()
         self.assertIn("converted to Core ML by [sidekick](https://github.com/ironblock/sidekick) for Apple "
                       "silicon's GPU and CPU. This repository holds one build, `fp16/`, graded against the original "
                       "model on every compute path it runs on; sidekick doesn't serve it on the Neural Engine, so it "
@@ -633,30 +682,28 @@ class UnservedAneTest(unittest.TestCase):
             "*Unconfirmed*", ""))
 
     def test_a_letter_for_the_same_files_wins(self):
-        # The older report still in runs.toml: its letter stands, and the
-        # card doesn't also say the path isn't graded.
-        card = self.regraded_card(self.EXAMPLE, keep_letter=True, keep_row=True)
+        # The older report still in runs.toml: its letter stands, as an
+        # option an operator can choose, and the card doesn't also say the
+        # path isn't graded.
+        card = self.regraded_card(keep_letter=True, keep_row=True)
         self.assertIn("| GPU (default) A, Neural Engine F, CPU C |", card)
-        self.assertIn("for Apple silicon's Neural Engine, GPU and CPU.", card)
-        self.assertIn("on every compute path it runs on.", card)
+        self.assertIn("for Apple silicon's GPU and CPU. This repository holds one build, `fp16/`, graded against "
+                      "the original model on every compute path it runs on, and on the Neural Engine, which an "
+                      "operator can choose instead.", card)
         self.assertNotIn("not graded", card)
         # Another build's row in models.json is a letter on the card too: the
-        # summary doesn't say the path is left out, though this build's own
-        # row says it isn't graded.
-        card = self.regraded_card(self.EXAMPLE, keep_row=True)
-        self.assertIn("on every compute path it runs on.", card)
+        # summary names the graded option, though this build's own row says
+        # it isn't graded.
+        card = self.regraded_card(keep_row=True)
+        self.assertIn("and on the Neural Engine, which an operator can choose instead.", card)
         self.assertIn("| GPU (default) A, CPU C, Neural Engine not graded |", card)
 
-    def test_the_committed_cards(self):
-        # A build graded before D56, never regraded: its ANE letter stands.
-        card = model_card.render(self.EXAMPLE)[0]
-        self.assertIn("Neural Engine F", card)
+    def test_a_build_graded_before_d56_keeps_its_letter(self):
+        card = synthetic_card("cpu_and_gpu", [GRADE("coreml-gpu", "A"), GRADE("coreml-cpu", "C"),
+                                              GRADE("coreml-ane", "F")],
+                              [ROW("coreml-gpu", "A", served=True), ROW("coreml-cpu", "C"), ROW("coreml-ane", "F")])
+        self.assertIn("| GPU (default) A, Neural Engine F, CPU C |", card)
         self.assertNotIn("not graded", card)
-        # A build regraded under D56, its older report gone from runs.toml.
-        card = model_card.render("deberta-v3-large-zeroshot-v2.0-c",
-                                 build_ids=["deberta-v3-large-zeroshot-v2.0-c/coreml/fp16/3e623a8986cc"])[0]
-        self.assertIn("| GPU (default) A, CPU C, Neural Engine not graded |", card)
-        self.assertNotIn("Neural Engine F", card)
 
     def test_models_json_notes_the_missing_row(self):
         import models_table
@@ -691,9 +738,15 @@ class UnservedAneTest(unittest.TestCase):
 
     def test_the_release_gate_counts_what_d56_leaves_out(self):
         import argparse
+        from unittest import mock
         import release_gate
-        model = self.EXAMPLE
-        with tempfile.TemporaryDirectory() as empty:
+        model = SYNTHETIC
+        # served on the GPU, with an ANE grade in models.json from an earlier build
+        models = {model: {"served": "coreml-gpu", "task": "classify"}}
+        graded = [("coreml-ane", "fp16"), ("coreml-gpu", "fp16"), ("coreml-cpu", "fp16")]
+        with tempfile.TemporaryDirectory() as empty, \
+                mock.patch.object(release_gate, "models_toml", return_value=models), \
+                mock.patch.object(release_gate, "graded_targets", return_value=graded):
             def plan(paths, override=False):
                 args = argparse.Namespace(models_dir=[empty], refs=[], models=[model], paths=paths,
                                           grade_unserved_ane=override)
@@ -701,7 +754,6 @@ class UnservedAneTest(unittest.TestCase):
                     todo, dropped = release_gate.plan(args, "Apple M1 Max", {}, None)
                 return [t.path for t in todo], dropped, out.getvalue()
 
-            # models.json holds an ANE grade for it, from an earlier build
             paths, dropped, out = plan(["all"])
             self.assertNotIn("coreml-ane", paths)
             self.assertIn("coreml-gpu", paths)
@@ -751,10 +803,10 @@ class CardWordingTest(unittest.TestCase):
     def test_article_follows_pronunciation(self):
         cases = {
             # read letter by letter
-            "XLM-RoBERTa": "an", "LFM2 hybrid": "an", "MNLI": "an", "FEVER": "an", "SNLI": "an",
-            "HF": "an", "RoPE": "a", "GPT": "a", "MS MARCO": "an", "UL2": "a",
+            "XLM-RoBERTa": "an", "LFM2 hybrid": "an", "MNLI": "an", "SNLI": "an", "MBPP": "an", "MLDR": "an",
+            "HF": "an", "RoPE": "a", "GPT": "a", "MS MARCO": "an", "UL2": "a", "QQP": "a",
             # acronyms said as words
-            "BERT": "a",
+            "BERT": "a", "FEVER": "a", "MIRACL": "a", "MARCO": "a", "SPECTER": "a", "COCO": "a",
             # words
             "RoBERTa": "a", "DeBERTa-v3": "a", "ModernBERT": "a", "Llama (MiniCPM5)": "a", "Gemma 3": "a",
             "Nandi decoder": "a", "Qwen3 decoder": "a", "embedder": "an", "uniform": "a", "unique": "a",
@@ -771,27 +823,36 @@ class CardWordingTest(unittest.TestCase):
             self.assertEqual(model_card.article(f), expected.get(f, "a"), f)
 
     def test_neural_engine_tag_only_where_served(self):
-        gpu = model_card.render("deberta-v3-large-zeroshot-v2.0-c")[0].split("---")[1]
-        ane = model_card.render("nli-minilm2-l6-h768-ane")[0].split("---")[1]
+        def tags(units, backend="coreml"):
+            path = "onnx-cpu" if backend == "onnx" else "coreml-gpu"
+            card = synthetic_card(units, [GRADE(path, "A")], [ROW(path, "A", served=True)], backend=backend)
+            return card.split("---")[1]
+        gpu, ane, onnx = tags("cpu_and_gpu"), tags(None), tags(None, backend="onnx")
         self.assertIn("- apple-silicon\n", gpu)
         self.assertNotIn("- neural-engine", gpu)
-        self.assertIn("- neural-engine\n", ane)
-        onnx = model_card.render("bge-small-en-v1.5", backend="onnx")[0].split("---")[1]
+        self.assertIn("- apple-silicon\n- neural-engine\n", ane)
         self.assertNotIn("- neural-engine", onnx)
         self.assertNotIn("- apple-silicon", onnx)
 
-    def test_summary_names_a_card_served_on_the_ane_as_before(self):
-        card = model_card.render("nli-minilm2-l6-h768-ane")[0]
+    def test_summary_of_a_build_served_on_the_ane(self):
+        card = synthetic_card(None, [GRADE("coreml-ane", "B"), GRADE("coreml-gpu", "A"), GRADE("coreml-cpu", "C")],
+                              [ROW("coreml-ane", "B", served=True), ROW("coreml-gpu", "A"), ROW("coreml-cpu", "C")])
         self.assertIn(", a RoBERTa zero-shot classifier, converted to Core ML by [sidekick]"
-                      "(https://github.com/ironblock/sidekick) for Apple silicon's Neural Engine, GPU and CPU.", card)
+                      "(https://github.com/ironblock/sidekick) for Apple silicon's Neural Engine, GPU and CPU. "
+                      "This repository holds one build, `fp16/`, graded against the original model on every "
+                      "compute path it runs on.", card)
         self.assertIn("| Neural Engine (default) B, GPU A, CPU C |", card)
 
-    def test_summary_of_a_gpu_served_build_names_only_its_paths(self):
-        card = model_card.render("bge-m3-zeroshot-v2.0-c",
-                                 build_ids=["bge-m3-zeroshot-v2.0-c/coreml/fp16/d01a570475b9"])[0]
+    def test_summary_of_a_build_served_on_the_cpu(self):
+        card = synthetic_card("cpu_only", [GRADE("coreml-cpu", "A"), GRADE("coreml-gpu", "A")],
+                              [ROW("coreml-cpu", "A", served=True), ROW("coreml-gpu", "A")])
+        self.assertIn("for Apple silicon's CPU and GPU. This repository holds", card)
+        self.assertIn("| CPU (default) A, GPU A |", card)
+
+    def test_the_article_reaches_the_summary(self):
+        card = synthetic_card("cpu_and_gpu", [GRADE("coreml-gpu", "A")], [ROW("coreml-gpu", "A", served=True)],
+                              family="XLM-RoBERTa")
         self.assertIn(", an XLM-RoBERTa zero-shot classifier, converted to Core ML", card)
-        self.assertIn("for Apple silicon's GPU and CPU. This repository holds one build", card)
-        self.assertIn("| GPU (default) A, CPU F, Neural Engine not graded |", card)
 
 
 if __name__ == "__main__":
