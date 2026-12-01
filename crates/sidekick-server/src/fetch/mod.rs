@@ -203,15 +203,24 @@ fn article(word: &str) -> &'static str {
     }
 }
 
+/// Run `sidekickd fetch` as a daemon with the default config would scan
+/// the models directory: this machine's Neural Engine and build are
+/// checked, but no config's `compute_units`. Returns the installed
+/// model's id when sidekickd would serve it as installed. The daemon
+/// itself calls [`run_scanned`] with its config's scan options.
+pub fn run(args: &FetchArgs, models_dir: &Path) -> anyhow::Result<Option<String>> {
+    run_scanned(args, models_dir, &crate::scan_options(&crate::config::Config::default()))
+}
+
 /// Run `sidekickd fetch`. `scan` is how the daemon will scan the models
 /// directory ([`crate::scan_options`]): an open chat model it would skip
 /// on this machine is refused before its build downloads. Returns the
 /// installed model's id when sidekickd would serve it as installed.
-pub fn run(args: &FetchArgs, models_dir: &Path, scan: &ScanOptions) -> anyhow::Result<Option<String>> {
+pub fn run_scanned(args: &FetchArgs, models_dir: &Path, scan: &ScanOptions) -> anyhow::Result<Option<String>> {
     run_with(args, models_dir, scan, || choose_source(args.no_hf))
 }
 
-/// [`run`], downloading through the source `source` gives once fetch
+/// [`run_scanned`], downloading through the source `source` gives once fetch
 /// needs the network (a test's: a prepared cache, offline).
 fn run_with(
     args: &FetchArgs,
@@ -617,7 +626,7 @@ mod tests {
     /// after the ledger's checks. `Err` is the refusal before that.
     fn past_the_ledger_check(mut a: FetchArgs, models: &Path, scan: &ScanOptions) -> Result<(), String> {
         a.revision = Some("..".into());
-        match run(&a, models, scan).unwrap_err().to_string() {
+        match run_scanned(&a, models, scan).unwrap_err().to_string() {
             e if e == "`..` isn't a revision" => Ok(()),
             e => Err(e),
         }
@@ -627,7 +636,7 @@ mod tests {
     fn a_chat_model_is_refused_before_any_download_on_a_mac_without_a_neural_engine() {
         let (dir, models, ledger) = scratch("host");
         // The repository (o/c-coreml) doesn't exist: reaching the network would fail differently.
-        let err = run(&args("c", ledger.clone()), &models, &intel()).unwrap_err().to_string();
+        let err = run_scanned(&args("c", ledger.clone()), &models, &intel()).unwrap_err().to_string();
         let problem = crate::open_models::host_problem("c", &intel()).expect("the daemon skips it here");
         assert!(err.starts_with("refusing to fetch `c`, an open chat model") && err.contains(&problem.reason), "{err}");
         assert!(err.contains(problem.remedy) && err.ends_with(NOTHING_DOWNLOADED), "{err}");
@@ -636,7 +645,7 @@ mod tests {
         // refuses a chat model on any Mac, and says to change the override.
         let mut gpu = ScanOptions::default();
         gpu.compute_units.insert("c".into(), sidekick_core::ComputeUnits::CpuAndGpu);
-        let err = run(&args("c", ledger), &models, &gpu).unwrap_err().to_string();
+        let err = run_scanned(&args("c", ledger), &models, &gpu).unwrap_err().to_string();
         assert!(err.contains("Remove the model's `compute_units` from the daemon config"), "{err}");
         assert!(err.ends_with(NOTHING_DOWNLOADED), "{err}");
         std::fs::remove_dir_all(&dir).unwrap();
