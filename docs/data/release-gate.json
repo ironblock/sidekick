@@ -43,13 +43,13 @@
   "AskUbuntuDupQuestions"
  ],
  "updated": {
-  "commit": "966cd978ad49d859cbb7eba55c449ad95e7831f1",
+  "commit": "ec5314546da7cd34107dc1bc247fee9182a6990a",
   "dirty": false,
-  "sidekick": "0.16.0",
+  "sidekick": "0.17.0",
   "chip": "Apple M1 Max",
   "os": "macOS 27.0",
   "os_build": "26A428",
-  "date": "2026-10-29"
+  "date": "2026-11-30"
  },
  "entries": [
   {
@@ -1619,12 +1619,11 @@
    "kind": "nli",
    "default": true,
    "build": {
-    "ledger": "nli-minilm2-l6-h768-ane/coreml/fp16/eaddcfd7f732",
-    "digest": "eaddcfd7f732fcf9bbe54f71a7a44634b35baa3bb7f5e1a93825d824dc78309a",
-    "fingerprint": "f5de11d8f0c4784a4193f92c24c1247230191efb345080033d2217b05fe3edfc",
+    "ledger": "nli-minilm2-l6-h768-ane/coreml/fp16/b76b2af11d67",
+    "digest": "b76b2af11d673dc7a685c685a8d8efe48ba35f2fc89b3d53718709903487b1c9",
+    "fingerprint": "a4d634274112caba29bbdac78f0db66efa15ba3d310684df3b503c2db7da78ee",
     "variant": "fp16",
-    "max_seq_len": 512,
-    "served_manifest": "served with `classes = [\"contradiction\", \"entailment\", \"neutral\"]` added under [classify.nli], from examples/classifiers/nli-minilm2-l6-h768-ane/classifier.toml (D47); the build is unchanged"
+    "max_seq_len": 512
    },
    "sample": {
     "name": "nli parity corpus, MultiNLI pairs",
@@ -1686,15 +1685,15 @@
      }
     ]
    },
-   "seconds": 3.5,
+   "seconds": 2.6,
    "provenance": {
-    "commit": "5b22dca234fd2a9b83746f25090bd6427a1fa684",
+    "commit": "94d06a223c9fff8c890457e40d6c54b5f032982a",
     "dirty": false,
     "chip": "Apple M1 Max",
     "os": "macOS 27.0",
     "os_build": "26A428",
-    "date": "2026-10-23",
-    "sidekick": "0.15.0"
+    "date": "2026-11-30",
+    "sidekick": "0.17.0"
    }
   },
   {
@@ -1747,12 +1746,11 @@
    "kind": "nli",
    "default": true,
    "build": {
-    "ledger": "deberta-v3-large-zeroshot-v2.0-c/coreml/fp16/168a23f0f23e",
-    "digest": "168a23f0f23e79bccf2a06f5924bafb94d5ee965f71cdb6480f2f661edd06a96",
-    "fingerprint": "eebe0d73a0f0bc79c9483dc2be3a69e8c9fc5e6da1d039ad39fb83791270c5f9",
+    "ledger": "deberta-v3-large-zeroshot-v2.0-c/coreml/fp16/3e623a8986cc",
+    "digest": "3e623a8986ccae15741e01c00e2fcc8043e4f8f18aa7ae0b5c7609d572d05ebc",
+    "fingerprint": "74efdd2894730f0273b7e62049a28bff661fcbdac82118b2b44d78e21fe7d30e",
     "variant": "fp16",
-    "max_seq_len": 512,
-    "served_manifest": "served with `classes = [\"entailment\", \"not_entailment\"]` added under [classify.nli], from examples/classifiers/deberta-v3-large-zeroshot-v2.0-c/classifier.toml (D47); the build is unchanged"
+    "max_seq_len": 512
    },
    "sample": {
     "name": "nli parity corpus, MultiNLI pairs",
@@ -1804,15 +1802,15 @@
      }
     ]
    },
-   "seconds": 19.4,
+   "seconds": 13.5,
    "provenance": {
-    "commit": "5b22dca234fd2a9b83746f25090bd6427a1fa684",
+    "commit": "ec5314546da7cd34107dc1bc247fee9182a6990a",
     "dirty": false,
     "chip": "Apple M1 Max",
     "os": "macOS 27.0",
     "os_build": "26A428",
-    "date": "2026-10-23",
-    "sidekick": "0.15.0"
+    "date": "2026-11-30",
+    "sidekick": "0.17.0"
    }
   },
   {
@@ -1865,12 +1863,11 @@
    "kind": "nli",
    "default": true,
    "build": {
-    "ledger": "bge-m3-zeroshot-v2.0-c/coreml/fp16/ed115f932671",
-    "digest": "ed115f932671eae1d2f11f7a43a0df9c53c9833a914b7e2e8487b5c72ce1e0d4",
-    "fingerprint": "d7d216d2e9012238a3bee2445e3513b20a5a3de9ab3064ef4327b122d6f52379",
+    "ledger": "bge-m3-zeroshot-v2.0-c/coreml/fp16/d01a570475b9",
+    "digest": "d01a570475b9a75618b2fa4e2a5c5696507fa5a4b5564c8857716e5d2caeb9f7",
+    "fingerprint": "9a13fed5004f97c567abeca5d040d74bc109f8a414385e39a5c6429e38d19c2c",
     "variant": "fp16",
-    "max_seq_len": 2048,
-    "served_manifest": "served with `classes = [\"entailment\", \"not_entailment\"]` added under [classify.nli], from examples/classifiers/bge-m3-zeroshot-v2.0-c/classifier.toml (D47); the build is unchanged"
+    "max_seq_len": 2048
    },
    "sample": {
     "name": "nli parity corpus, MultiNLI pairs",
@@ -1922,15 +1919,15 @@
      }
     ]
    },
-   "seconds": 42.9,
+   "seconds": 16.6,
    "provenance": {
-    "commit": "5b22dca234fd2a9b83746f25090bd6427a1fa684",
+    "commit": "ec5314546da7cd34107dc1bc247fee9182a6990a",
     "dirty": false,
     "chip": "Apple M1 Max",
     "os": "macOS 27.0",
     "os_build": "26A428",
-    "date": "2026-10-23",
-    "sidekick": "0.15.0"
+    "date": "2026-11-30",
+    "sidekick": "0.17.0"
    }
   },
   {
