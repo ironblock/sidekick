@@ -624,6 +624,19 @@ GUIDED_PAIRS = [("afm", "afm-prompt"), ("afm-required", "afm-prompt"), ("minicpm
                 ("lfm3-1.7b-think-guided", "lfm3-1.7b-think"), ("aion-1.0-2.3b-guided", "aion-1.0-2.3b")]
 HEADLINE = {"titles": "rouge_l", "tags_vocab": "f1", "tags_free": "concept_recall",
             "extraction": "item_field_acc", "instructions": "all_checks"}
+# Rows measured against an open-model control: the control model with the same
+# requests on the same serving stack, prompt-only against prompt-only and
+# guided against guided, so the difference is the model's, not the stack's.
+CONTROL_PAIRS = [("lfm3-1.7b-nothink", "minicpm5-2b-torch"), ("lfm3-1.7b-nothink-guided", "minicpm5-2b-torch-guided"),
+                 ("lfm3-1.7b-think", "minicpm5-2b-torch"), ("lfm3-1.7b-think-guided", "minicpm5-2b-torch-guided"),
+                 ("lfm3-1.7b-think-512", "minicpm5-2b-torch"), ("aion-1.0-2.3b", "minicpm5-2b-torch"),
+                 ("aion-1.0-2.3b-guided", "minicpm5-2b-torch-guided")]
+# The per-item metrics a control pair compares: every one the families keep
+# per item but the titles' embedding similarity, so the pairs don't depend on
+# an embedder.
+CONTROL_METRICS = {"titles": ("rouge_l", "format_ok"), "tags_vocab": ("f1", "schema_valid"),
+                   "tags_free": ("concept_recall", "format_ok"), "extraction": ("item_field_acc", "schema_valid"),
+                   "instructions": ("all_checks",)}
 
 
 def score_run(run: dict, cfg: dict, items: dict, schemas: dict, emb: Embedder) -> tuple[dict, dict]:
@@ -803,6 +816,20 @@ def markdown(res: dict) -> str:
             L.append(f"| {lab.get(g, g)} − {lab.get(p, p)} | {pts(tv.get('f1'))} | {pts(tv.get('schema_valid'))} | "
                      f"{pts(ex.get('item_field_acc'))} | {pts(ex.get('schema_valid'))} |")
         L.append("")
+    # each row minus its open-model control
+    if res.get("vs_control"):
+        cols = [(f, k) for f, ks in CONTROL_METRICS.items() for k in ks]
+        L.append("**Difference from the open-model control** (the control model with the same requests on the same "
+                 "serving stack, paired over items, points)\n")
+        L.append("| Row | Control | " + " | ".join(f"{f} {k}" for f, k in cols) + " |")
+        L.append("|---|---|" + "---|" * len(cols))
+        for pair, fams in res["vs_control"].items():
+            r, c = pair.split(" - ")
+            cells = ["–" if not fams.get(f, {}).get(k) or fams[f][k]["value"] is None else
+                     f"{100 * fams[f][k]['value']:+.0f} ({100 * fams[f][k]['lo']:+.0f} to "
+                     f"{100 * fams[f][k]['hi']:+.0f})" for f, k in cols]
+            L.append(f"| {lab.get(r, r)} | {lab.get(c, c)} | " + " | ".join(cells) + " |")
+        L.append("")
     # latency
     L.append("**Latency** (median time to the first answer token / median total, seconds; mean output tokens, "
              "thinking included; decode rate is the median of (tokens − 1) / (total − first token))\n")
@@ -887,10 +914,19 @@ def main() -> int:
     for g, p in GUIDED_PAIRS:
         if g in per_items and p in per_items:
             res["guided_vs_prompt"][f"{g} - {p}"] = {
-                fam: {k: boot_paired({i: v[k] for i, v in per_items[g][fam].items()},
-                                     {i: v[k] for i, v in per_items[p][fam].items()})
+                fam: {k: boot_paired({i: v[k] for i, v in per_items[g][fam].items() if v.get(k) is not None},
+                                     {i: v[k] for i, v in per_items[p][fam].items() if v.get(k) is not None})
                       for k in (HEADLINE[fam], "schema_valid")}
                 for fam in ("tags_vocab", "extraction") if fam in per_items[g] and fam in per_items[p]}
+    # Each row minus its open-model control, same items and serving stack.
+    res["vs_control"] = {}
+    for r, c in CONTROL_PAIRS:
+        if r in per_items and c in per_items:
+            res["vs_control"][f"{r} - {c}"] = {
+                fam: {k: boot_paired({i: v[k] for i, v in per_items[r][fam].items() if v.get(k) is not None},
+                                     {i: v[k] for i, v in per_items[c][fam].items() if v.get(k) is not None})
+                      for k in keys}
+                for fam, keys in CONTROL_METRICS.items() if fam in per_items[r] and fam in per_items[c]}
     Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=1) + "\n")
     md = markdown(res)
     print(md)

@@ -6274,7 +6274,7 @@
    }
   },
   "minicpm5-2b-torch": {
-   "label": "MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows",
+   "label": "MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control",
    "server": "serve_ref",
    "json": "prompt",
    "model": {
@@ -9014,6 +9014,362 @@
      "value": 0.1375,
      "lo": 0.0625,
      "hi": 0.225,
+     "n": 80
+    }
+   }
+  }
+ },
+ "vs_control": {
+  "lfm3-1.7b-nothink - minicpm5-2b-torch": {
+   "titles": {
+    "rouge_l": {
+     "value": -0.053,
+     "lo": -0.0994,
+     "hi": -0.001,
+     "n": 80
+    },
+    "format_ok": {
+     "value": -0.5375,
+     "lo": -0.65,
+     "hi": -0.425,
+     "n": 80
+    }
+   },
+   "tags_vocab": {
+    "f1": {
+     "value": 0.0246,
+     "lo": -0.0433,
+     "hi": 0.0987,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.1625,
+     "lo": -0.2625,
+     "hi": -0.0625,
+     "n": 80
+    }
+   },
+   "tags_free": {
+    "concept_recall": {
+     "value": 0.1237,
+     "lo": 0.0588,
+     "hi": 0.1888,
+     "n": 80
+    },
+    "format_ok": {
+     "value": -0.1,
+     "lo": -0.2375,
+     "hi": 0.0375,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0284,
+     "lo": -0.0306,
+     "hi": 0.0905,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.0875,
+     "lo": -0.15,
+     "hi": -0.025,
+     "n": 80
+    }
+   },
+   "instructions": {
+    "all_checks": {
+     "value": -0.175,
+     "lo": -0.2625,
+     "hi": -0.0875,
+     "n": 80
+    }
+   }
+  },
+  "lfm3-1.7b-nothink-guided - minicpm5-2b-torch-guided": {
+   "tags_vocab": {
+    "f1": {
+     "value": 0.0258,
+     "lo": -0.0346,
+     "hi": 0.0946,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0805,
+     "lo": 0.0384,
+     "hi": 0.1247,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   }
+  },
+  "lfm3-1.7b-think - minicpm5-2b-torch": {
+   "titles": {
+    "rouge_l": {
+     "value": -0.0196,
+     "lo": -0.0664,
+     "hi": 0.0297,
+     "n": 80
+    },
+    "format_ok": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "tags_vocab": {
+    "f1": {
+     "value": 0.1333,
+     "lo": 0.0633,
+     "hi": 0.2096,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.025,
+     "lo": 0.0,
+     "hi": 0.0625,
+     "n": 80
+    }
+   },
+   "tags_free": {
+    "concept_recall": {
+     "value": 0.3344,
+     "lo": 0.2712,
+     "hi": 0.3994,
+     "n": 80
+    },
+    "format_ok": {
+     "value": 0.1375,
+     "lo": 0.025,
+     "hi": 0.25,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0417,
+     "lo": -0.0315,
+     "hi": 0.1129,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.0625,
+     "lo": -0.125,
+     "hi": -0.0125,
+     "n": 80
+    }
+   },
+   "instructions": {
+    "all_checks": {
+     "value": 0.0125,
+     "lo": -0.025,
+     "hi": 0.05,
+     "n": 80
+    }
+   }
+  },
+  "lfm3-1.7b-think-guided - minicpm5-2b-torch-guided": {
+   "tags_vocab": {
+    "f1": {
+     "value": 0.125,
+     "lo": 0.0571,
+     "hi": 0.1975,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0376,
+     "lo": -0.0347,
+     "hi": 0.1084,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.0625,
+     "lo": -0.125,
+     "hi": -0.0125,
+     "n": 80
+    }
+   }
+  },
+  "lfm3-1.7b-think-512 - minicpm5-2b-torch": {
+   "titles": {
+    "rouge_l": {
+     "value": -0.011,
+     "lo": -0.0552,
+     "hi": 0.0355,
+     "n": 80
+    },
+    "format_ok": {
+     "value": -0.0375,
+     "lo": -0.0875,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "tags_vocab": {
+    "f1": {
+     "value": 0.16,
+     "lo": 0.0992,
+     "hi": 0.2279,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0125,
+     "lo": -0.025,
+     "hi": 0.0503,
+     "n": 80
+    }
+   },
+   "tags_free": {
+    "concept_recall": {
+     "value": 0.3238,
+     "lo": 0.2625,
+     "hi": 0.385,
+     "n": 80
+    },
+    "format_ok": {
+     "value": -0.15,
+     "lo": -0.3,
+     "hi": -0.0125,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0726,
+     "lo": 0.0159,
+     "hi": 0.129,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.05,
+     "lo": -0.1,
+     "hi": -0.0125,
+     "n": 80
+    }
+   },
+   "instructions": {
+    "all_checks": {
+     "value": 0.0,
+     "lo": -0.05,
+     "hi": 0.05,
+     "n": 80
+    }
+   }
+  },
+  "aion-1.0-2.3b - minicpm5-2b-torch": {
+   "titles": {
+    "rouge_l": {
+     "value": -0.1042,
+     "lo": -0.1447,
+     "hi": -0.0641,
+     "n": 80
+    },
+    "format_ok": {
+     "value": -0.325,
+     "lo": -0.425,
+     "hi": -0.225,
+     "n": 80
+    }
+   },
+   "tags_vocab": {
+    "f1": {
+     "value": -0.2975,
+     "lo": -0.3917,
+     "hi": -0.2046,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.8375,
+     "lo": -0.9125,
+     "hi": -0.75,
+     "n": 80
+    }
+   },
+   "tags_free": {
+    "concept_recall": {
+     "value": 0.1806,
+     "lo": 0.1175,
+     "hi": 0.245,
+     "n": 80
+    },
+    "format_ok": {
+     "value": -0.025,
+     "lo": -0.1625,
+     "hi": 0.1125,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": -0.0432,
+     "lo": -0.1017,
+     "hi": 0.0158,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.1375,
+     "lo": -0.225,
+     "hi": -0.0625,
+     "n": 80
+    }
+   },
+   "instructions": {
+    "all_checks": {
+     "value": -0.075,
+     "lo": -0.1375,
+     "hi": -0.025,
+     "n": 80
+    }
+   }
+  },
+  "aion-1.0-2.3b-guided - minicpm5-2b-torch-guided": {
+   "tags_vocab": {
+    "f1": {
+     "value": -0.1529,
+     "lo": -0.225,
+     "hi": -0.0792,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": -0.0557,
+     "lo": -0.1189,
+     "hi": 0.0063,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
      "n": 80
     }
    }

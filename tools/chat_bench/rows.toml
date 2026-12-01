@@ -165,7 +165,7 @@ json = "prompt"
 # the generation prompt instead (its card says that can be inconsistent).
 [[row]]
 id = "minicpm5-2b-torch"
-label = "MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows"
+label = "MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control"
 server = "serve_ref"
 backend = "torch"
 repo = "openbmb/MiniCPM5-2B"
