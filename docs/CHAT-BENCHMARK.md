@@ -117,7 +117,7 @@ and the MiniCPM5-2B controls beside them were measured later in October
 same PyTorch stack. MiniCPM5-2B there is within 0.3 points of its MLX row
 on every family's headline metric but free-form tag recall, which is 1.3
 points higher, and its other metrics differ by up to 5 points (free-form
-tags in format: 78% against 83%), so the stack moves the scores little; the
+tags in format: 78% against 82%), so the stack moves the scores little; the
 latency differs. LFM3 ran with thinking off; with thinking on, with 4,096
 tokens of headroom over each family's limit for it (5 of 400 requests still
 reached the limit: 4 while thinking, with no answer, and 1 partway through
@@ -161,7 +161,7 @@ for adding that run.
 | Foundation Models, guided JSON | 48 (44–52) | 0.84 (0.81–0.86) | 99 (96–100) | 99 (96–100) |
 | MiniCPM5-1B | 40 (36–44) | 0.83 (0.81–0.85) | 91 (85–96) | 91 (85–96) |
 | MiniCPM5-2B | 46 (42–51) | 0.82 (0.80–0.84) | 100 (100–100) | 100 (100–100) |
-| MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | 46 (42–51) | 0.82 (0.80–0.84) | 100 (100–100) | 100 (100–100) |
+| MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | 46 (42–51) | 0.82 (0.80–0.84) | 100 (100–100) | 100 (100–100) |
 | LFM3-1.7B, thinking off | 41 (37–45) | 0.83 (0.82–0.85) | 46 (35–57) | 49 (38–60) |
 | LFM3-1.7B, thinking on | 44 (41–48) | 0.84 (0.83–0.85) | 100 (100–100) | 100 (100–100) |
 | LFM3-1.7B, thinking capped at 512 tokens | 45 (42–49) | 0.84 (0.83–0.86) | 96 (91–100) | 96 (91–100) |
@@ -184,7 +184,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | MiniCPM5-1B, guided JSON (llguidance) | 37 (31–43) | 30 (24–35) | 54 (45–63) | 40 (30–50) | 100 (100–100) | 0 (0–0) |
 | MiniCPM5-1B, prompt-only JSON on serve_ref (control for the guided row) | 36 (28–44) | 38 (30–47) | 40 (31–49) | 40 (30–50) | 12 (5–20) | 64 (55–72) |
 | MiniCPM5-2B | 76 (70–82) | 78 (71–84) | 80 (72–86) | 82 (74–90) | 98 (94–100) | 2 (0–6) |
-| MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | 76 (70–82) | 78 (71–84) | 80 (72–86) | 82 (74–90) | 98 (94–100) | 2 (0–6) |
+| MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | 76 (70–82) | 78 (71–84) | 80 (72–86) | 82 (74–90) | 98 (94–100) | 2 (0–6) |
 | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | 77 (71–83) | 79 (72–85) | 80 (74–87) | 82 (74–90) | 100 (100–100) | 0 (0–0) |
 | LFM3-1.7B, thinking off | 79 (72–84) | 86 (79–91) | 78 (72–85) | 89 (81–95) | 81 (72–89) | 17 (9–26) |
 | LFM3-1.7B, thinking off, guided JSON (llguidance) | 80 (75–84) | 86 (80–91) | 81 (76–87) | 90 (84–96) | 100 (100–100) | 0 (0–0) |
@@ -206,7 +206,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | Foundation Models, guided JSON | 57 (52–61) | 68 (63–73) | 94 (91–97) | 86 (78–93) |
 | MiniCPM5-1B | 70 (64–76) | 40 (36–45) | 89 (86–91) | 16 (9–25) |
 | MiniCPM5-2B | 31 (26–37) | 44 (37–52) | 58 (50–65) | 82 (74–90) |
-| MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | 33 (27–38) | 46 (39–53) | 61 (54–69) | 78 (68–86) |
+| MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | 33 (27–38) | 46 (39–53) | 61 (54–69) | 78 (68–86) |
 | LFM3-1.7B, thinking off | 45 (41–49) | 59 (55–63) | 71 (67–74) | 68 (57–78) |
 | LFM3-1.7B, thinking on | 66 (62–70) | 75 (71–79) | 95 (93–97) | 91 (85–98) |
 | LFM3-1.7B, thinking capped at 512 tokens | 65 (61–69) | 76 (72–80) | 94 (92–97) | 62 (52–72) |
@@ -228,7 +228,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | MiniCPM5-1B, guided JSON (llguidance) | 88 (84–92) | 88 (85–92) | 6 (0–15) | 38 (26–49) | 100 (100–100) | 100 (100–100) | 0 (0–0) |
 | MiniCPM5-1B, prompt-only JSON on serve_ref (control for the guided row) | 86 (81–90) | 86 (82–91) | 26 (13–42) | 38 (26–49) | 88 (79–94) | 0 (0–0) | 0 (0–0) |
 | MiniCPM5-2B | 89 (84–93) | 90 (86–94) | 87 (76–96) | 54 (44–65) | 100 (100–100) | 100 (100–100) | 0 (0–0) |
-| MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | 89 (84–93) | 90 (86–94) | 87 (76–96) | 55 (44–65) | 100 (100–100) | 100 (100–100) | 0 (0–0) |
+| MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | 89 (84–93) | 90 (86–94) | 87 (76–96) | 55 (44–65) | 100 (100–100) | 100 (100–100) | 0 (0–0) |
 | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | 89 (84–93) | 90 (86–94) | 87 (76–96) | 55 (44–65) | 100 (100–100) | 100 (100–100) | 0 (0–0) |
 | LFM3-1.7B, thinking off | 92 (86–96) | 94 (90–97) | 17 (8–27) | 59 (48–69) | 91 (85–98) | 95 (90–99) | 5 (1–10) |
 | LFM3-1.7B, thinking off, guided JSON (llguidance) | 97 (94–99) | 98 (96–99) | 14 (6–23) | 60 (49–70) | 100 (100–100) | 100 (100–100) | 0 (0–0) |
@@ -250,7 +250,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | Foundation Models, guided JSON | 96 (91–100) | 97 (93–100) | 83 (69–97) |
 | MiniCPM5-1B | 88 (80–94) | 88 (82–95) | 38 (21–55) |
 | MiniCPM5-2B | 98 (94–100) | 98 (95–100) | 90 (76–100) |
-| MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | 98 (94–100) | 98 (95–100) | 90 (76–100) |
+| MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | 98 (94–100) | 98 (95–100) | 90 (76–100) |
 | LFM3-1.7B, thinking off | 80 (70–89) | 83 (75–91) | 69 (52–86) |
 | LFM3-1.7B, thinking on | 99 (96–100) | 99 (97–100) | 93 (83–100) |
 | LFM3-1.7B, thinking capped at 512 tokens | 98 (94–100) | 98 (95–100) | 93 (83–100) |
@@ -263,7 +263,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 
 **Instruction following by check**
 
-| Check | Foundation Models, guided JSON | MiniCPM5-1B | MiniCPM5-2B | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | LFM3-1.7B, thinking off | LFM3-1.7B, thinking on | LFM3-1.7B, thinking capped at 512 tokens | Aion-1.0-Instruct-2.3B | SmolLM3-3B, no-think | K2-Horizon-0.9B, empty thinking block | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | K2-Horizon-0.9B, high effort, thinking capped at 512 tokens | SmolLM2-360M-Instruct |
+| Check | Foundation Models, guided JSON | MiniCPM5-1B | MiniCPM5-2B | MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | LFM3-1.7B, thinking off | LFM3-1.7B, thinking on | LFM3-1.7B, thinking capped at 512 tokens | Aion-1.0-Instruct-2.3B | SmolLM3-3B, no-think | K2-Horizon-0.9B, empty thinking block | K2-Horizon-0.9B, low effort, thinking capped at 256 tokens | K2-Horizon-0.9B, high effort, thinking capped at 512 tokens | SmolLM2-360M-Instruct |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `answer_only` | 100 (n=17) | 94 (n=17) | 100 (n=17) | 100 (n=17) | 94 (n=17) | 100 (n=17) | 100 (n=17) | 94 (n=17) | 59 (n=17) | 100 (n=17) | 100 (n=17) | 100 (n=17) | 88 (n=17) |
 | `answer_only_number` | 100 (n=8) | 100 (n=8) | 100 (n=8) | 100 (n=8) | 38 (n=8) | 88 (n=8) | 88 (n=8) | 100 (n=8) | 25 (n=8) | 50 (n=8) | 75 (n=8) | 100 (n=8) | 62 (n=8) |
@@ -289,7 +289,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | MiniCPM5-1B, guided JSON (llguidance) | – | 0 (0–0) | – | 0 (0–0) | – |
 | MiniCPM5-1B, prompt-only JSON on serve_ref (control for the guided row) | – | 0 (0–0) | – | 0 (0–0) | – |
 | MiniCPM5-2B | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
-| MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
+| MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
 | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | – | 0 (0–0) | – | 0 (0–0) | – |
 | LFM3-1.7B, thinking off | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
 | LFM3-1.7B, thinking off, guided JSON (llguidance) | – | 0 (0–0) | – | 0 (0–0) | – |
@@ -317,7 +317,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | MiniCPM5-1B, guided JSON (llguidance) | – | -34 (-43 to -24) | – | +23 (+17 to +29) | – |
 | MiniCPM5-1B, prompt-only JSON on serve_ref (control for the guided row) | – | -35 (-46 to -24) | – | +21 (+15 to +27) | – |
 | MiniCPM5-2B | -1 (-6 to +3) | +5 (-4 to +15) | -25 (-32 to -19) | +24 (+17 to +30) | +1 (-2 to +5) |
-| MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | -1 (-6 to +3) | +5 (-4 to +15) | -24 (-30 to -18) | +24 (+17 to +30) | +1 (-2 to +5) |
+| MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | -1 (-6 to +3) | +5 (-4 to +15) | -24 (-30 to -18) | +24 (+17 to +30) | +1 (-2 to +5) |
 | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | – | +6 (-3 to +16) | – | +24 (+17 to +30) | – |
 | LFM3-1.7B, thinking off | -7 (-11 to -2) | +8 (-1 to +17) | -12 (-17 to -6) | +27 (+19 to +34) | -16 (-25 to -8) |
 | LFM3-1.7B, thinking off, guided JSON (llguidance) | – | +8 (-0 to +19) | – | +32 (+27 to +37) | – |
@@ -339,7 +339,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | Foundation Models, guided JSON − Foundation Models, prompt-only JSON | -3 (-11 to +5) | -4 (-14 to +6) | -15 (-20 to -9) | +2 (+0 to +6) |
 | Foundation Models, guided JSON, all properties required − Foundation Models, prompt-only JSON | – | – | +17 (+13 to +22) | +2 (+0 to +6) |
 | MiniCPM5-1B, guided JSON (llguidance) − MiniCPM5-1B, prompt-only JSON on serve_ref (control for the guided row) | +1 (-6 to +9) | +88 (+80 to +95) | +2 (-1 to +6) | +12 (+6 to +21) |
-| MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) − MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | +1 (+0 to +2) | +2 (+0 to +6) | +0 (+0 to +0) | +0 (+0 to +0) |
+| MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) − MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | +1 (+0 to +2) | +2 (+0 to +6) | +0 (+0 to +0) | +0 (+0 to +0) |
 | LFM3-1.7B, thinking off, guided JSON (llguidance) − LFM3-1.7B, thinking off | +1 (-2 to +5) | +19 (+11 to +28) | +5 (+1 to +10) | +9 (+2 to +15) |
 | LFM3-1.7B, thinking on, guided JSON (llguidance) − LFM3-1.7B, thinking on | +0 (+0 to +0) | +0 (+0 to +0) | -0 (-1 to +0) | +0 (+0 to +0) |
 | Aion-1.0-Instruct-2.3B, guided JSON (llguidance) − Aion-1.0-Instruct-2.3B | +15 (+7 to +24) | +86 (+79 to +94) | -1 (-4 to +1) | +14 (+6 to +22) |
@@ -348,12 +348,12 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 
 | Row | Control | titles rouge_l | titles format_ok | tags_vocab f1 | tags_vocab schema_valid | tags_free concept_recall | tags_free format_ok | extraction item_field_acc | extraction schema_valid | instructions all_checks |
 |---|---|---|---|---|---|---|---|---|---|---|
-| LFM3-1.7B, thinking off | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | -5 (-10 to -0) | -54 (-65 to -42) | +2 (-4 to +10) | -16 (-26 to -6) | +12 (+6 to +19) | -10 (-24 to +4) | +3 (-3 to +9) | -9 (-15 to -2) | -18 (-26 to -9) |
+| LFM3-1.7B, thinking off | MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | -5 (-10 to -0) | -54 (-65 to -42) | +2 (-4 to +10) | -16 (-26 to -6) | +12 (+6 to +19) | -10 (-24 to +4) | +3 (-3 to +9) | -9 (-15 to -2) | -18 (-26 to -9) |
 | LFM3-1.7B, thinking off, guided JSON (llguidance) | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | – | – | +3 (-3 to +9) | +0 (+0 to +0) | – | – | +8 (+4 to +12) | +0 (+0 to +0) | – |
-| LFM3-1.7B, thinking on | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | -2 (-7 to +3) | +0 (+0 to +0) | +13 (+6 to +21) | +2 (+0 to +6) | +33 (+27 to +40) | +14 (+2 to +25) | +4 (-3 to +11) | -6 (-12 to -1) | +1 (-2 to +5) |
+| LFM3-1.7B, thinking on | MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | -2 (-7 to +3) | +0 (+0 to +0) | +13 (+6 to +21) | +2 (+0 to +6) | +33 (+27 to +40) | +14 (+2 to +25) | +4 (-3 to +11) | -6 (-12 to -1) | +1 (-2 to +5) |
 | LFM3-1.7B, thinking on, guided JSON (llguidance) | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | – | – | +12 (+6 to +20) | +0 (+0 to +0) | – | – | +4 (-3 to +11) | -6 (-12 to -1) | – |
-| LFM3-1.7B, thinking capped at 512 tokens | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | -1 (-6 to +4) | -4 (-9 to +0) | +16 (+10 to +23) | +1 (-2 to +5) | +32 (+26 to +38) | -15 (-30 to -1) | +7 (+2 to +13) | -5 (-10 to -1) | +0 (-5 to +5) |
-| Aion-1.0-Instruct-2.3B | MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | -10 (-14 to -6) | -32 (-42 to -22) | -30 (-39 to -20) | -84 (-91 to -75) | +18 (+12 to +24) | -2 (-16 to +11) | -4 (-10 to +2) | -14 (-22 to -6) | -8 (-14 to -2) |
+| LFM3-1.7B, thinking capped at 512 tokens | MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | -1 (-6 to +4) | -4 (-9 to +0) | +16 (+10 to +23) | +1 (-2 to +5) | +32 (+26 to +38) | -15 (-30 to -1) | +7 (+2 to +13) | -5 (-10 to -1) | +0 (-5 to +5) |
+| Aion-1.0-Instruct-2.3B | MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | -10 (-14 to -6) | -32 (-42 to -22) | -30 (-39 to -20) | -84 (-91 to -75) | +18 (+12 to +24) | -2 (-16 to +11) | -4 (-10 to +2) | -14 (-22 to -6) | -8 (-14 to -2) |
 | Aion-1.0-Instruct-2.3B, guided JSON (llguidance) | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | – | – | -15 (-22 to -8) | +0 (+0 to +0) | – | – | -6 (-12 to +1) | +0 (+0 to +0) | – |
 
 **Latency** (median time to the first answer token / median total, seconds; mean output tokens, thinking included; decode rate is the median of (tokens − 1) / (total − first token))
@@ -367,7 +367,7 @@ Reference against the other references: ROUGE-L 35 (33–37), embedding similari
 | MiniCPM5-1B, guided JSON (llguidance) | – | 0.10 / 0.21; 15 tok | – | 0.11 / 0.57; 63 tok | – | 126 |
 | MiniCPM5-1B, prompt-only JSON on serve_ref (control for the guided row) | – | 0.10 / 0.26; 28 tok | – | 0.09 / 0.60; 70 tok | – | 125 |
 | MiniCPM5-2B | 0.22 / 0.29; 4 tok | 0.21 / 0.39; 11 tok | 0.21 / 0.31; 8 tok | 0.18 / 1.08; 48 tok | 0.15 / 0.34; 18 tok | 56 |
-| MiniCPM5-2B on serve_ref (PyTorch, MPS), control for the LFM3 rows | 0.31 / 0.44; 4 tok | 0.38 / 0.70; 10 tok | 0.28 / 0.50; 7 tok | 0.38 / 1.96; 47 tok | 0.11 / 0.47; 17 tok | 28 |
+| MiniCPM5-2B on serve_ref (PyTorch, MPS), open-model control | 0.31 / 0.44; 4 tok | 0.38 / 0.70; 10 tok | 0.28 / 0.50; 7 tok | 0.38 / 1.96; 47 tok | 0.11 / 0.47; 17 tok | 28 |
 | MiniCPM5-2B on serve_ref (PyTorch, MPS), guided JSON (llguidance) | – | 0.37 / 0.67; 10 tok | – | 0.37 / 1.97; 47 tok | – | 30 |
 | LFM3-1.7B, thinking off | 0.26 / 0.66; 18 tok | 0.30 / 0.53; 16 tok | 0.23 / 0.46; 10 tok | 0.29 / 2.09; 82 tok | 0.10 / 0.80; 39 tok | 33 |
 | LFM3-1.7B, thinking off, guided JSON (llguidance) | – | 0.30 / 0.48; 9 tok | – | 0.29 / 2.06; 72 tok | – | 37 |

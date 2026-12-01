@@ -914,8 +914,8 @@ def main() -> int:
     for g, p in GUIDED_PAIRS:
         if g in per_items and p in per_items:
             res["guided_vs_prompt"][f"{g} - {p}"] = {
-                fam: {k: boot_paired({i: v[k] for i, v in per_items[g][fam].items()},
-                                     {i: v[k] for i, v in per_items[p][fam].items()})
+                fam: {k: boot_paired({i: v[k] for i, v in per_items[g][fam].items() if v.get(k) is not None},
+                                     {i: v[k] for i, v in per_items[p][fam].items() if v.get(k) is not None})
                       for k in (HEADLINE[fam], "schema_valid")}
                 for fam in ("tags_vocab", "extraction") if fam in per_items[g] and fam in per_items[p]}
     # Each row minus its open-model control, same items and serving stack.
@@ -923,8 +923,8 @@ def main() -> int:
     for r, c in CONTROL_PAIRS:
         if r in per_items and c in per_items:
             res["vs_control"][f"{r} - {c}"] = {
-                fam: {k: boot_paired({i: v[k] for i, v in per_items[r][fam].items()},
-                                     {i: v[k] for i, v in per_items[c][fam].items()})
+                fam: {k: boot_paired({i: v[k] for i, v in per_items[r][fam].items() if v.get(k) is not None},
+                                     {i: v[k] for i, v in per_items[c][fam].items() if v.get(k) is not None})
                       for k in keys}
                 for fam, keys in CONTROL_METRICS.items() if fam in per_items[r] and fam in per_items[c]}
     Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=1) + "\n")
