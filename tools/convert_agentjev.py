@@ -61,8 +61,10 @@ head over them) within 1e-3 logits; no fused attention op; and on the path
 the manifest serves (CPU_AND_GPU), finite logits, argmax agreement with
 fp32 wherever its top-2 margin is >= 0.05, max |dp| <= 0.02 after the
 softmax, unused slots at -1e4, and pad invariance (random pad ids). The
-ANE and the CPU are reported, not gated, and so is the compute plan: the
-fp16 weights (1.2 GB) exceed Core ML's ~1 GiB limit for the ANE.
+CPU is reported, not gated, and so is the compute plan: the fp16 weights
+(1.2 GB) exceed Core ML's ~1 GiB limit for the ANE. Served on the GPU, the
+ANE path isn't loaded or graded at all (D56; --grade-unserved-ane reports
+it).
 
 Measured with a probe of this graph (M1 Max, macOS 27): the fp32 graph
 matches AgentJev's per-path scoring within |dp| 5e-7; on the GPU, 76 ms at

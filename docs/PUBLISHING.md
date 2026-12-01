@@ -136,7 +136,7 @@ One entry per build:
 | `fingerprint` | the build fingerprint tools/mteb_transfer.py records, from the same hashes |
 | `produced` | converter and its commit, coremltools, PyTorch, Python, OS, Xcode, machine, conversion date; `null` where nothing recorded it |
 | `files` | each distinct file once: sha256, size, and every path that holds it |
-| `grades` | the parity reports that graded these exact files: path, chip, OS, letter, report |
+| `grades` | the parity reports that graded these exact files: path, chip, OS, letter, report; or, for a path the report deliberately left ungraded, no letter and why |
 | `published` | each upload: repository, revision, date, sidekick release |
 | `evidence`, `recorded`, `note` | `hashed` (from the files) or `sha256sums` (from an archived listing); when; anything else |
 
@@ -156,7 +156,23 @@ this build's file at the same path. By default only reports
 [data/runs.toml](data/runs.toml) describes count, the ones whose grades are
 published; `--any-report` also takes a release candidate's own. So a card
 can say which grades belong to the very files it lists, rather than to an
-earlier build of the same model.
+earlier build of the same model. A path the report lists as not graded
+(the Neural Engine path of a model served elsewhere,
+[D56](DECISIONS.md#d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there))
+is recorded as a grade with no letter (`"grade": null`) and the reason
+(`"not_graded"`), and the card says "not graded" there rather than
+borrowing another build's grade. A letter for the same files, from any
+report runs.toml describes, wins over it.
+
+**Regrading a build** replaces its published grades only when the older
+report goes: describe the new report in runs.toml and remove the older
+one's entry, then run `ledger.py add` on the build again with
+`--reports` (its entry takes the new report's grades) and
+`tools/models_table.py` (its rows come from the new report). This is how
+a regrade under D56 retires a GPU-served model's older Neural Engine
+grade. Kept in runs.toml, the older report's grades stay in the ledger
+entry and in models.json beside the new ones, and its ANE letter keeps
+winning on the card.
 
 **Tooling** (`tools/ledger.py`, standard library only):
 

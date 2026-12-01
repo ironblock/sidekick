@@ -97,7 +97,7 @@ import torch
 
 import classifier_reference as cr
 from convert_laya import GATE_STATES
-from sidekick_convert import cli, core, tokenizer
+from sidekick_convert import cli, core, manifest, tokenizer
 from sidekick_convert.backbones import nandi
 from sidekick_convert.gates import ClassifierGates
 from sidekick_convert.techniques.onehot import positions, positions_onehot
@@ -249,11 +249,12 @@ def main():
     job = core.Job(
         name="lumma-fev-0.1b", buckets=buckets, ports=ports, output="logits", make_wrapper=make_wrapper,
         example=example, evaluation=cases_for(items, refs),
-        gates=ClassifierGates(fp32_tol=FP32_TOL, margin=MARGIN, dp_gate=DP_GATE, gated_paths=("CPU_AND_NE",),
-                              report_paths=("CPU_ONLY",), pad_value=PAD_LOGIT, pad_id_range=(1000, 40000)),
+        # the manifest's served path gated (the ANE: CPU_AND_NE gated, CPU_ONLY reported), D56 for any other
+        gates=ClassifierGates(fp32_tol=FP32_TOL, margin=MARGIN, dp_gate=DP_GATE, pad_value=PAD_LOGIT,
+                              pad_id_range=(1000, 40000), **ClassifierGates.paths(manifest.served_path(man))),
         forbid_ops=frozenset({core.FUSED_ATTENTION, "silu"}),
         install_files=[(MANIFEST, "classifier.toml")], landing_required=True, gate_cases="landing",
-        timing=args.time, int8_embedding=args.int8_embedding, ignore_ane_weight_cap=args.ignore_ane_weight_cap)
+        timing=args.time, **cli.job_options(args))
     core.run(job, install_dir)
 
 

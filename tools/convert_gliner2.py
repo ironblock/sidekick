@@ -50,7 +50,8 @@ multi-label request, whose decisions are each label's own yes/no, so a flip
 there is a clear label changing sign), and pad invariance. The other paths
 (CPU_AND_NE, CPU_ONLY) are reported, not gated, and so is the compute plan
 unless the manifest serves the ANE, where every linear/matmul must land
-there with >= 80% of ops.
+there with >= 80% of ops. Served on the GPU, the ANE path isn't loaded or
+graded at all (D56; --grade-unserved-ane reports it).
 
 GLiNER2.5-Decide is served on the GPU: on the ANE it grades C against its
 fp16 ceiling and takes about 1.3 s per input at 512 tokens (docs/MODELS.md).

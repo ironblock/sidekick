@@ -284,7 +284,9 @@ Qwen3-Embedding-0.6B's ONNX build (4,096 tokens; see
 It runs them through sidekick's product path: the same prefixes,
 tokenizer, truncation, bucketing, padding and pooling the daemon uses.
 Each run happens on Core ML's `.cpuOnly`, `.cpuAndGPU` and
-`.cpuAndNeuralEngine`, and, for a model with an ONNX build, on ONNX
+`.cpuAndNeuralEngine` (the last only for a model served on the ANE:
+[D56](DECISIONS.md#d56--a-model-served-off-the-neural-engine-isnt-compiled-or-graded-there)),
+and, for a model with an ONNX build, on ONNX
 Runtime's CPU (`onnx-cpu`); the output is compared with the model as
 published: sentence-transformers in fp32, one input at a time.
 

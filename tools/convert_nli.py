@@ -44,7 +44,8 @@ wrapper reproduces the checkpoint's forward, no fused attention, and on the
 path the manifest serves (its compute_units; the compute plan too when
 that is the ANE) finite logits, argmax agreement with fp32 above the 0.05
 margin, max |dp| of the n-way softmax <= 0.02, and pad invariance. The
-other Core ML paths are reported.
+other Core ML paths are reported; for a model served off the ANE, the ANE
+path isn't loaded or graded at all (D56; --grade-unserved-ane reports it).
 """
 
 import json

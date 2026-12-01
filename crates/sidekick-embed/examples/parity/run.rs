@@ -16,9 +16,9 @@ use crate::reference::{corpus_sha256, corpus_sha256_of, long_corpus_reaches, sha
 use crate::reference::Case;
 use serde::Serialize;
 use sidekick_core::manifest::{CpuSeqLimit, ModelRegistry, ResolvedClassifier, ResolvedModel};
-use sidekick_core::{EmbedPurpose, Embedder, EmbeddingBackendKind};
+use sidekick_core::{ComputeUnits, EmbedPurpose, Embedder, EmbeddingBackendKind};
 #[cfg(all(target_os = "macos", feature = "coreml"))]
-use sidekick_coreml::{compute_plan, ComputeUnits, PlanSummary};
+use sidekick_coreml::{compute_plan, PlanSummary};
 #[cfg(all(target_os = "macos", feature = "coreml"))]
 use sidekick_embed::CoremlEmbedder;
 use std::path::{Path, PathBuf};
@@ -60,6 +60,12 @@ usage: parity [options]
                        longer than it as capped, not graded; a manifest's
                        cpu_seq_limit = \"ignore\" lifts it, as it does for
                        the runtime
+  --grade-unserved-ane grade the ane path of a model whose manifest serves it
+                       off the Neural Engine (cpu_and_gpu, cpu_only). By
+                       default its ane path isn't run and no compute plan is
+                       read for it, since either compiles it for the ANE,
+                       whose cache no user can delete; the report records
+                       the path as not graded (D56)
   --onnx-threads N     intra-op threads for onnx-cpu workers (default:
                        sidekick's default for the machine, D40)
   --external FILE      grade results written outside the suite, a worker's
@@ -726,6 +732,9 @@ struct Options {
     /// `--ignore-cpu-seq-cap`: grade the cpu path past the CPU length cap
     /// (D33).
     pub ignore_cpu_cap: bool,
+    /// `--grade-unserved-ane`: grade the ane path of a model served off the
+    /// Neural Engine too (D56).
+    pub grade_unserved_ane: bool,
 }
 
 /// Which larger buckets a classifier case re-runs in for bucket invariance
@@ -769,6 +778,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
         onnx_threads: None,
         ignore_ane_cap: false,
         ignore_cpu_cap: false,
+        grade_unserved_ane: false,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -808,6 +818,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
             "--allow-unverified-plans" => o.allow_unverified = true,
             "--ignore-ane-seq-cap" => o.ignore_ane_cap = true,
             "--ignore-cpu-seq-cap" => o.ignore_cpu_cap = true,
+            "--grade-unserved-ane" => o.grade_unserved_ane = true,
             "--timeout" => {
                 o.timeout = Duration::from_secs(val()?.parse().map_err(|_| "bad --timeout")?)
             }
@@ -856,8 +867,9 @@ fn has_ane() -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Runtime {
     /// A Core ML embedder or classifier: cpu, gpu, and ane where this Mac
-    /// has a Neural Engine (`ane`).
-    CoreMl { ane: bool },
+    /// has a Neural Engine (`ane`) and the ane path is graded for the model
+    /// (`ane_graded`, [`ane_graded`]).
+    CoreMl { ane: bool, ane_graded: bool },
     /// An onnx model (D40): onnx-cpu, in a worker when this build has the
     /// backend (`native`), and from any `--external` results either way.
     Onnx { native: bool },
@@ -871,7 +883,8 @@ fn model_paths(asked: &[Path3], runtime: Runtime) -> (Vec<Path3>, Vec<(Path3, &'
     for &path in asked {
         match (runtime, path) {
             (Runtime::CoreMl { .. }, Path3::OnnxCpu) => skip.push((path, "a Core ML model doesn't run on ONNX Runtime")),
-            (Runtime::CoreMl { ane: false }, Path3::Ane) => skip.push((path, NO_ANE)),
+            (Runtime::CoreMl { ane: false, .. }, Path3::Ane) => skip.push((path, NO_ANE)),
+            (Runtime::CoreMl { ane_graded: false, .. }, Path3::Ane) => skip.push((path, NOT_SERVED_ON_ANE)),
             (Runtime::CoreMl { .. }, _) => run.push(path),
             (Runtime::Onnx { native: true }, Path3::OnnxCpu) => run.push(path),
             (Runtime::Onnx { native: false }, Path3::OnnxCpu) => {}
@@ -884,12 +897,54 @@ fn model_paths(asked: &[Path3], runtime: Runtime) -> (Vec<Path3>, Vec<(Path3, &'
 /// Why a Core ML model's ane path is skipped on an Intel Mac.
 const NO_ANE: &str = "this Mac has no Neural Engine";
 
+/// Why a Core ML model's ane path is skipped when its manifest serves it
+/// elsewhere (D56).
+const NOT_SERVED_ON_ANE: &str = "not graded: the model isn't served on the Neural Engine, and running it there, or \
+                                 reading its compute plan, would compile it for the ANE, whose cache no user can \
+                                 delete (D56); --grade-unserved-ane grades it";
+
+/// Whether a Core ML model's ane path is graded: where its manifest serves
+/// it on the ANE (`cpu_and_ne`, the default, or `all`), or when
+/// `--grade-unserved-ane` asks for it anyway (D56). A model served
+/// elsewhere has nothing compiled for the ANE: no ane worker runs and no
+/// compute plan is read.
+fn ane_graded(units: ComputeUnits, grade_unserved: bool) -> bool {
+    grade_unserved || matches!(units, ComputeUnits::CpuAndNeuralEngine | ComputeUnits::All)
+}
+
+/// The runtime of a Core ML model served on `units`.
+fn core_ml_runtime(o: &Options, units: ComputeUnits) -> Runtime {
+    Runtime::CoreMl { ane: has_ane(), ane_graded: ane_graded(units, o.grade_unserved_ane) }
+}
+
+/// A path a model's report records as not graded, with why: an ane path
+/// skipped because the model isn't served there (D56). The checksum ledger
+/// and the published tables read it (tools/ledger.py, tools/models_table.py).
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct NotGraded {
+    pub path: String,
+    pub reason: String,
+}
+
+/// The paths asked for that `runtime` leaves ungraded by D56, for the
+/// report. A path skipped for any other reason (an Intel Mac's missing
+/// Neural Engine, a path the backend can't run) isn't recorded.
+fn not_graded(o: &Options, runtime: Runtime) -> Vec<NotGraded> {
+    model_paths(&o.paths, runtime)
+        .1
+        .into_iter()
+        .filter(|(_, why)| *why == NOT_SERVED_ON_ANE)
+        .map(|(path, why)| NotGraded { path: path.name().into(), reason: why.into() })
+        .collect()
+}
+
 /// A model's worker paths, printing each `--paths` named that it can't run,
-/// and, named or not, an ane path skipped for want of a Neural Engine.
+/// and, named or not, an ane path skipped for want of a Neural Engine or
+/// because the model isn't served there.
 fn paths_for(o: &Options, runtime: Runtime) -> Vec<Path3> {
     let (run, skip) = model_paths(&o.paths, runtime);
     for (path, why) in skip {
-        if o.paths_named || why == NO_ANE {
+        if o.paths_named || why == NO_ANE || why == NOT_SERVED_ON_ANE {
             println!("  {}: skipped ({why})", path.name());
         }
     }
@@ -992,8 +1047,9 @@ struct BucketInfo {
     /// The plan's verdict; `None` when it wasn't read (`not_read`).
     plan: Option<Result<(), String>>,
     /// Why the plan wasn't read: the bucket is past the ANE length cap of a
-    /// model served on the ANE (D48), so the ANE never serves it, and
-    /// reading its plan would compile it for the ANE.
+    /// model served on the ANE (D48), so the ANE never serves it, or the
+    /// model isn't served on the ANE at all (D56); reading its plan would
+    /// compile it for the ANE.
     #[serde(skip_serializing_if = "Option::is_none")]
     not_read: Option<String>,
 }
@@ -1018,6 +1074,10 @@ struct ModelReport {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     files: Vec<FileHash>,
     paths: Vec<PathGrade>,
+    /// Paths asked for but deliberately not graded, with why: the ane path
+    /// of a model served off the Neural Engine (D56). Absent when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    not_graded: Vec<NotGraded>,
     /// Paths whose worker failed to produce results, with why.
     crashed: Vec<(String, String)>,
     determinism: Option<Check>,
@@ -1109,7 +1169,10 @@ fn chain_sha(artifacts: &[PathBuf], file: &str) -> Option<String> {
 /// The plan is a gate only for a model served on the ANE (`units`
 /// `cpu_and_ne` or `all`), as the converters gate the served path: there an
 /// ineligible plan means the model doesn't run where it's served. A model
-/// served elsewhere (`cpu_and_gpu`, `cpu_only`) has its plan reported, an
+/// served elsewhere (`cpu_and_gpu`, `cpu_only`) has no plan read at all,
+/// since the plan is read for `.cpuAndNeuralEngine` and reading it compiles
+/// the bucket for the ANE (D56); its buckets' hashes are still recorded.
+/// Under `--grade-unserved-ane` its plan is read and reported, an
 /// ineligible or unreadable one as a warning, and every path still runs,
 /// the ANE path reporting what Core ML actually did. (A multi-shape
 /// artifact, which could abort a prediction, is refused at load by D27's
@@ -1151,11 +1214,18 @@ fn check_plans_with(
     let ane_here = has_ane();
     let served_on_ane = matches!(units, ComputeUnits::CpuAndNeuralEngine | ComputeUnits::All);
     let gated = plans_gate(served_on_ane, ane_here);
+    let read_any = ane_graded(units, o.grade_unserved_ane);
     let mut plans = Plans { ok: true, unverified: Vec::new(), buckets: Vec::new() };
     for &b in buckets {
         let arts = artifacts_for(b);
-        if let Some(cap) = ane_cap.filter(|&cap| served_on_ane && b > cap) {
-            let why = format!("not read (past the ANE cap of {cap} tokens, D48)");
+        let unread = if !read_any {
+            Some(format!("not read (served on {}, not the Neural Engine, D56)", units.name()))
+        } else {
+            ane_cap
+                .filter(|&cap| served_on_ane && b > cap)
+                .map(|cap| format!("not read (past the ANE cap of {cap} tokens, D48)"))
+        };
+        if let Some(why) = unread {
             println!(
                 "  bucket {b:>4}: plan {why}; the ane path doesn't run it  model.mil {} weights {}",
                 chain_sha(&arts, "model.mil").unwrap_or("-".into()),
@@ -1403,7 +1473,12 @@ fn parent(args: &[String]) -> Result<bool, String> {
             println!("  SKIPPED: an onnx model needs a parity build with --features onnx, or --external results");
             continue;
         }
-        let mut worker_paths = paths_for(&o, if onnx { Runtime::Onnx { native: native_onnx } } else { Runtime::CoreMl { ane: has_ane() } });
+        let runtime = if onnx {
+            Runtime::Onnx { native: native_onnx }
+        } else {
+            core_ml_runtime(&o, model.manifest.compute_units.unwrap_or_default())
+        };
+        let mut worker_paths = paths_for(&o, runtime);
         // The length caps (D33 on the cpu path, D48 on the ane path): a
         // capped path runs the buckets and cases within its cap, or nothing
         // when no bucket is. An onnx model runs on neither path.
@@ -1448,6 +1523,7 @@ fn parent(args: &[String]) -> Result<bool, String> {
             buckets: Vec::new(),
             files: Vec::new(),
             paths: Vec::new(),
+            not_graded: not_graded(&o, runtime),
             crashed: Vec::new(),
             determinism: None,
             failures: Vec::new(),
@@ -1698,7 +1774,7 @@ fn parent(args: &[String]) -> Result<bool, String> {
 
     #[cfg(all(target_os = "macos", feature = "coreml"))]
     for (models_dir, model) in &classifiers {
-        unrunnable += usize::from(model_paths(&o.paths, Runtime::CoreMl { ane: has_ane() }).0.is_empty());
+        unrunnable += usize::from(model_paths(&o.paths, core_ml_runtime(&o, model.manifest.compute_units)).0.is_empty());
         if let Some((mr, pass)) = classify::grade_model(model, models_dir, &o, &expectations, &scratch) {
             graded += 1;
             ok &= pass;
@@ -2069,7 +2145,7 @@ mod tests {
     }
 
     const ONNX: Runtime = Runtime::Onnx { native: true };
-    const CORE_ML_ANE: Runtime = Runtime::CoreMl { ane: true };
+    const CORE_ML_ANE: Runtime = Runtime::CoreMl { ane: true, ane_graded: true };
 
     #[test]
     fn by_default_each_model_runs_its_own_backends_paths() {
@@ -2202,9 +2278,81 @@ mod tests {
             assert_eq!(capped.not_read.as_deref(), Some("not read (past the ANE cap of 2048 tokens, D48)"));
             assert_eq!((buckets[0].ane_ops, &buckets[0].not_read), (Some(9), &None));
         }
+        // Served on the GPU, no plan is read (D56), but every bucket's
+        // hashes are recorded, for the checksum ledger.
         let (read, buckets) = read_for(ComputeUnits::CpuAndGpu);
-        assert_eq!(read, ["m-128", "m-2048", "m-4096"]);
-        assert!(buckets.iter().all(|b| b.not_read.is_none() && b.plan.is_some()));
+        assert!(read.is_empty());
+        assert_eq!(buckets.len(), 3);
+        assert!(buckets.iter().all(|b| b.plan.is_none()
+            && b.not_read.as_deref() == Some("not read (served on cpu_and_gpu, not the Neural Engine, D56)")));
+    }
+
+    /// D56: a model served off the ANE has no compute plan read, unless
+    /// --grade-unserved-ane asks for its ane path; then every bucket's is.
+    #[cfg(all(target_os = "macos", feature = "coreml"))]
+    #[test]
+    fn plans_of_a_model_served_off_the_ane_are_read_only_when_asked() {
+        let read_for = |units: ComputeUnits, args: &[&str]| {
+            let mut argv: Vec<String> = vec!["--models-dir".into(), "unused".into()];
+            argv.extend(args.iter().map(|a| a.to_string()));
+            let o = parse(&argv).unwrap();
+            let mut read: Vec<String> = Vec::new();
+            let mut warnings = Vec::new();
+            check_plans_with("m", &[128, 512], |_| Vec::new(), units, None, &o, &mut Vec::new(), &mut warnings,
+                |_: &[PathBuf], label: &str| {
+                    read.push(label.to_string());
+                    let plan = PlanSummary { ane: 9, cpu: 1, gpu: 0, unassigned: 0, off_ane_ops: Default::default() };
+                    Ok(Some((plan, false)))
+                });
+            read
+        };
+        for units in [ComputeUnits::CpuAndGpu, ComputeUnits::CpuOnly] {
+            assert!(read_for(units, &[]).is_empty(), "{units:?}");
+            assert_eq!(read_for(units, &["--grade-unserved-ane"]), ["m-128", "m-512"], "{units:?}");
+        }
+        for units in [ComputeUnits::CpuAndNeuralEngine, ComputeUnits::All] {
+            assert_eq!(read_for(units, &[]), ["m-128", "m-512"], "{units:?}");
+        }
+    }
+
+    #[test]
+    fn the_ane_path_is_graded_only_where_the_model_is_served_or_when_asked() {
+        // The manifest's compute units decide; absent, they are cpu_and_ne.
+        assert_eq!(ComputeUnits::default(), ComputeUnits::CpuAndNeuralEngine);
+        assert!(ane_graded(ComputeUnits::CpuAndNeuralEngine, false));
+        assert!(ane_graded(ComputeUnits::All, false));
+        assert!(!ane_graded(ComputeUnits::CpuAndGpu, false));
+        assert!(!ane_graded(ComputeUnits::CpuOnly, false));
+        assert!(ane_graded(ComputeUnits::CpuAndGpu, true), "--grade-unserved-ane");
+
+        let all = [Path3::Cpu, Path3::Gpu, Path3::Ane];
+        let gpu_served = Runtime::CoreMl { ane: true, ane_graded: false };
+        let (run, skip) = model_paths(&all, gpu_served);
+        assert_eq!(run, [Path3::Cpu, Path3::Gpu]);
+        assert_eq!(skip, [(Path3::Ane, NOT_SERVED_ON_ANE)]);
+        // No Neural Engine is the reason on an Intel Mac, whatever the model.
+        let (_, skip) = model_paths(&all, Runtime::CoreMl { ane: false, ane_graded: false });
+        assert_eq!(skip, [(Path3::Ane, NO_ANE)]);
+
+        // The report records the D56 skip, and nothing else. (The paths are
+        // set directly: a build without Core ML can't name them.)
+        let mut o = parse(&["--models-dir".into(), "unused".into()]).unwrap();
+        o.paths = Path3::ALL.to_vec();
+        let recorded = not_graded(&o, gpu_served);
+        assert_eq!(recorded, [NotGraded { path: "ane".into(), reason: NOT_SERVED_ON_ANE.into() }]);
+        assert!(recorded[0].reason.contains("D56"));
+        assert!(not_graded(&o, CORE_ML_ANE).is_empty());
+        assert!(not_graded(&o, Runtime::CoreMl { ane: false, ane_graded: false }).is_empty());
+        // Not asked for: not recorded.
+        o.paths = vec![Path3::Gpu];
+        assert!(not_graded(&o, gpu_served).is_empty());
+
+        // The override.
+        let mut o = parse(&["--models-dir".into(), "unused".into(), "--grade-unserved-ane".into()]).unwrap();
+        o.paths = Path3::ALL.to_vec();
+        assert!(o.grade_unserved_ane);
+        assert_eq!(core_ml_runtime(&o, ComputeUnits::CpuAndGpu), Runtime::CoreMl { ane: has_ane(), ane_graded: true });
+        assert!(not_graded(&o, core_ml_runtime(&o, ComputeUnits::CpuAndGpu)).is_empty());
     }
 
     #[test]
@@ -2218,7 +2366,7 @@ mod tests {
     #[test]
     fn without_a_neural_engine_a_core_ml_model_runs_cpu_and_gpu_ungated() {
         // An Intel Mac: ane is skipped, cpu and gpu run.
-        let (run, skip) = model_paths(&[Path3::Cpu, Path3::Gpu, Path3::Ane], Runtime::CoreMl { ane: false });
+        let (run, skip) = model_paths(&[Path3::Cpu, Path3::Gpu, Path3::Ane], Runtime::CoreMl { ane: false, ane_graded: true });
         assert_eq!(run, [Path3::Cpu, Path3::Gpu]);
         assert_eq!(skip, [(Path3::Ane, NO_ANE)]);
         // Plans gate only a model served on the ANE, on a Mac that has one.

@@ -13,7 +13,11 @@ Inputs:
   the machine was idle. An embedder graded on the long-input corpus
   (fixtures/parity/corpus_long.toml, the report's `long` section) gets
   that result as a note on the same row; the row's grade is the main
-  corpus's, and a gate failed on long inputs fails it.
+  corpus's, and a gate failed on long inputs fails it. A path a report
+  deliberately left ungraded (its `not_graded`: the Neural Engine path of
+  a model served elsewhere, D56) gets no row, since nothing was measured;
+  the served path's row says why in its note, unless an older report
+  runs.toml still describes gives the path a row, whose letter stands.
 - docs/data/carried.toml: Core ML results that so far exist only as
   docs/MODELS.md tables.
 - fixtures/parity/expectations.toml `[grades]`: the letter scales, which
@@ -254,7 +258,10 @@ def served(row, models):
 
 
 def from_reports(dirs, runs, models, grades):
-    rows, used, seen = [], [], {}
+    """(rows, report files used, ungraded): `ungraded` pairs each row with
+    the report record that left a path ungraded (D56), for
+    attach_not_graded() once every row is known."""
+    rows, used, seen, ungraded = [], [], {}, []
     for d in dirs:
         for f in sorted(Path(d).rglob("*.json")):
             meta = runs["runs"].get(f.name)
@@ -294,6 +301,8 @@ def from_reports(dirs, runs, models, grades):
                     row["gate_failed"] = row["gate_failed"] or long_failed
                     row["note"] = join_notes(notes.get(f"{f.name}:{m['id']}:{row['path']}"), long,
                                              capped_note(m["id"], p), failures_note(p, m))
+                    if m.get("not_graded"):
+                        ungraded.append((row, m))
                     row["threads"] = runs.get("threads", {}).get(f"{f.name}:{m['id']}", row["threads"])
                     # a gate failed on long inputs fails the row (F), whatever the main corpus's letter
                     finish(row, grades, None if long_failed else p["letter"])
@@ -310,9 +319,11 @@ def from_reports(dirs, runs, models, grades):
                     grading_ms(row, p, meta)
                     row["note"] = join_notes(notes.get(f"{f.name}:{c['id']}:{row['path']}"),
                                              capped_note(c["id"], p), failures_note(p, c))
+                    if c.get("not_graded"):
+                        ungraded.append((row, c))
                     finish(row, grades, p["letter"])
                     rows.append(row)
-    return rows, used
+    return rows, used, ungraded
 
 
 def long_note(m, path, grades, source):
@@ -370,6 +381,36 @@ def capped_note(model, p):
 def failures_note(p, m):
     notes = list(p.get("failures") or [])
     return "; ".join(f"Gate failed: {n}" for n in notes) or None
+
+
+NOT_GRADED_NAME = {"coreml-ane": "the Neural Engine", "coreml-gpu": "the GPU", "coreml-cpu": "the CPU"}
+
+
+def not_graded_note(rec, row, models, have=frozenset()):
+    """The paths a report deliberately left ungraded (its `not_graded`: D56,
+    the Neural Engine path of a model served elsewhere), as a note on the
+    served path's row: such a path has no row from that report, since
+    nothing was measured, and the note says why it is missing. A path that
+    still has a row (`have`: (model, path, precision, chip), from an older
+    report runs.toml still describes) gets no note: its letter stands.
+    Regrading under D56 means removing that older report from runs.toml
+    (docs/PUBLISHING.md, "Grades by hash")."""
+    if row["path"] != models[row["model"]]["served"]:
+        return None
+    names = [NOT_GRADED_NAME.get(REPORT_PATH.get(p.get("path")), p.get("path")) for p in rec.get("not_graded") or []
+             if (row["model"], REPORT_PATH.get(p.get("path")), row["precision"], row["chip"]) not in have]
+    if not names:
+        return None
+    return f"Not graded on {' or '.join(names)}, where sidekick doesn't serve it (D56)"
+
+
+def attach_not_graded(rows, ungraded, models):
+    """not_graded_note() on each row from_reports() paired with a report
+    record that left a path ungraded, checked against every row, from
+    reports and carried alike."""
+    have = {(r["model"], r["path"], r["precision"], r["chip"]) for r in rows}
+    for row, rec in ungraded:
+        row["note"] = join_notes(row["note"], not_graded_note(rec, row, models, have))
 
 
 def from_carried(carried, models, grades):
@@ -1787,12 +1828,15 @@ HAND_WRITTEN = re.compile(r"as `([^`]+)`")
 CELL = re.compile(r"^\**([A-F])\**\s+([0-9.]+(?:e-?\d+)?)")
 RATIO = re.compile(r"([0-9.]+)× ceiling(?:, ([A-D]) level)?")
 LETTER = re.compile(r"^\**([A-F])\**(?:[,:\s]|$)")
+NOT_GRADED_CELL = re.compile(r"^not graded\b")
 INTEL_HEADER = ["model", "Core ML CPU", "Core ML GPU"]
 
 
 def check_hand_written(text, rows):
     """The classifier and reranker tables' CPU, GPU and ANE cells against
-    the M1 Max rows: same grade, same error. Returns the problems."""
+    the M1 Max rows: same grade, same error. A cell that reads "not graded"
+    (D56: a path a model isn't served on) must have no row. Returns the
+    problems."""
     idx = index(rows)
     problems, header = [], None
     for line in text.split("\n"):
@@ -1808,7 +1852,10 @@ def check_hand_written(text, rows):
             continue
         for col, path in (("CPU", "coreml-cpu"), ("GPU", "coreml-gpu"), ("ANE", "coreml-ane")):
             r, c = idx.get((m.group(1), path, "fp16", M1)), CELL.match(cells[header.index(col)])
-            if r is None or c is None:
+            if NOT_GRADED_CELL.match(cells[header.index(col)]):
+                if r is not None:
+                    problems.append(f"{m.group(1)} {col}: the table says not graded, models.json {r['grade']}")
+            elif r is None or c is None:
                 problems.append(f"{m.group(1)} {col}: no {'row in models.json' if r is None else 'grade in the cell'}")
             elif c.group(1) != r["grade"] or not math.isclose(float(c.group(2)), r["error"], rel_tol=1e-9):
                 problems.append(f"{m.group(1)} {col}: the table says {c.group(1)} {c.group(2)}, "
@@ -1940,11 +1987,12 @@ def main():
         return
     runs = load_toml(DATA / "runs.toml")
     grades = load_grades()
-    rows, used = from_reports(args.reports, runs, models, grades)
+    rows, used, ungraded = from_reports(args.reports, runs, models, grades)
     n_reports = len(rows)
     carried = from_carried(load_toml(DATA / "carried.toml"), models, grades)
     have = {(r["model"], r["path"], r["precision"], r["chip"]) for r in rows}
     rows += [c for c in carried if (c["model"], c["path"], c["precision"], c["chip"]) not in have]
+    attach_not_graded(rows, ungraded, models)
     if args.bench:
         used += attach_bench(rows, args.bench, runs)
     if args.threads:
