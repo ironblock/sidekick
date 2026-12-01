@@ -243,10 +243,10 @@ policy and the gate (this document), and how to reproduce a build
 
 | Section | What it holds |
 |---|---|
-| Front matter | `license` (`other` with `license_name` and `license_link` for a custom licence), `base_model` (the checkpoint converted), `base_model_relation: quantized` (the Hub has no "converted" relation; it uses `quantized` for format conversions such as GGUF at any precision, and the others would claim training that did not happen), `library_name` (`coreml` or `onnx`), `pipeline_tag`, `tags` (with the tier), `datasets` (training sets hosted on the Hub), and for tier 2b the `extra_gated_*` fields below |
+| Front matter | `license` (`other` with `license_name` and `license_link` for a custom licence), `base_model` (the checkpoint converted), `base_model_relation: quantized` (the Hub has no "converted" relation; it uses `quantized` for format conversions such as GGUF at any precision, and the others would claim training that did not happen), `library_name` (`coreml` or `onnx`), `pipeline_tag`, `tags` (with the tier, and `neural-engine` only for a model sidekick serves there, D56), `datasets` (training sets hosted on the Hub), and for tier 2b the `extra_gated_*` fields below |
 | Summary | The model, what kind it is, the backend, and what the repository holds |
 | Licence notice | The licence and tier with the model's own reason (2a), or the gate's consent terms (2b), linked to the tier policy |
-| Download | One row per build: weights, sequence buckets, max tokens, download size, whether the buckets share one weights file, and each compute path's grade on Apple silicon; then the one `sidekickd fetch` command; for ONNX, the publisher's own export where it grades A |
+| Download | One row per build: weights, sequence buckets, max tokens, download size, whether the buckets share one weights file, and each compute path's grade on Apple silicon, the path it is served on first; then the one `sidekickd fetch` command; for ONNX, the publisher's own export where it grades A |
 | Fidelity | One row per compute path and chip: grade, worst cosine (embedders) or worst \|Δp\| (classifiers), and whether the grading report's file hashes match this repository's files |
 | Benchmark scores | The original model's headline scores, with their source |
 | Training data | Each dataset with its licence and terms, travelling terms, and anything not confirmed from a primary source (collapsed) |

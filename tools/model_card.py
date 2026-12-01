@@ -434,7 +434,10 @@ def front_matter(model, m, manifest, lic, backend, builds):
     lines.append(f"library_name: {backend}")
     lines.append(f"pipeline_tag: {task_of(m, manifest)}")
     tags = ["sidekick", backend]
-    tags += ["apple-silicon", "neural-engine"] if backend == "coreml" else ["cpu"]
+    # Core ML runs on Apple silicon; tagged neural-engine only where sidekick
+    # serves the model there (a model served elsewhere isn't compiled for it, D56)
+    tags += (["apple-silicon"] + (["neural-engine"] if served_path(m, manifest, backend) == "coreml-ane" else [])
+             if backend == "coreml" else ["cpu"])
     tags += {"embed": ["embeddings", "sentence-embeddings"], "classify": ["text-classification"],
              "rerank": ["reranker", "cross-encoder"], "chat": ["text-generation", "chat"]}[m["task"]]
     tags.append(f"licence-tier-{lic['tier']}")
@@ -461,21 +464,56 @@ def summary(model, m, manifest, backend, builds, rows):
     repo, rev = split_source(m["source"])
     what = TASK_NAME.get(m["task"] if m["task"] != "classify" else task_of(m, manifest), "model")
     dims = f" ({manifest['dims']} dimensions)" if manifest.get("dims") else ""
-    article = "an" if m["family"][0].lower() in "aeiou" else "a"
-    where = ("for Apple silicon's Neural Engine" if m["task"] == "chat"
-             else "for Apple silicon's Neural Engine, GPU and CPU" if backend == "coreml"
-             else "for ONNX Runtime's CPU backend on macOS and Linux")
     held = (f"one build, `{builds[0]['variant']}/`" if len(builds) == 1
             else f"{len(builds)} builds" if builds else "no build yet")
     # paths the builds' grading deliberately left out (D56), where nothing
-    # on the card has a letter for them
+    # on the card has a letter for them: not named as paths the build is for
     lettered = {g["path"] for b in builds for g in b["grades"] if g["grade"]} | {r["path"] for r in rows if r["grade"]}
-    skipped = [PATH_NAME[p] for p in BACKEND_PATHS[backend]
+    skipped = [p for p in BACKEND_PATHS[backend]
                if p not in lettered and any(p in ungraded_paths(b) for b in builds)]
-    but = f" but the {' and '.join(skipped)}, where sidekick doesn't serve it" if skipped else ""
-    return (f"[{repo}]({hf_url(repo, rev)}), {article} {m['family']} {what}{dims}, converted to "
+    if m["task"] == "chat":
+        where = "for Apple silicon's Neural Engine"
+    elif backend == "coreml":
+        where = "for Apple silicon's " + and_list([PATH_NAME[p] for p in BACKEND_PATHS[backend] if p not in skipped])
+    else:
+        where = "for ONNX Runtime's CPU backend on macOS and Linux"
+    but = (f"; sidekick doesn't serve it on the {' or '.join(PATH_NAME[p] for p in skipped)}, so it isn't graded there"
+           if skipped else "")
+    return (f"[{repo}]({hf_url(repo, rev)}), {article(m['family'])} {m['family']} {what}{dims}, converted to "
             f"{BACKEND_NAME[backend]} by [sidekick]({GITHUB}) {where}. This repository holds {held}, "
             f"graded against the original model on every compute path it runs on{but}.")
+
+
+def and_list(items):
+    """"A", "A and B", "A, B and C"."""
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+# Acronyms said as words, which take the article of their sound ("a BERT").
+SPOKEN_ACRONYMS = {"BERT"}
+# Words whose first vowel letter is sounded otherwise: a "yoo" or "wuh" sound
+# takes "a", a silent h takes "an".
+A_BEFORE_VOWEL = ("uni", "use", "usu", "eu", "one", "once")
+AN_BEFORE_CONSONANT = ("hour", "honest", "honor", "honour", "heir")
+
+
+def article(word):
+    """The indefinite article for `word`, by how it is said. A leading run
+    of two or more capitals (XLM-RoBERTa, LFM2, MNLI) is read letter by
+    letter, unless it is an acronym said as a word (BERT): "an" before the
+    letters whose names begin with a vowel sound (A E F H I L M N O R S X),
+    else "a". Any other word takes "an" before a vowel letter, except where
+    the vowel sounds like a consonant ("a uniform") or the h is silent
+    ("an hour")."""
+    caps = re.match(r"[A-Z]{2,}(?![a-z])", word)
+    if caps and caps.group(0) not in SPOKEN_ACRONYMS:
+        return "an" if word[0] in "AEFHILMNORSX" else "a"
+    w = word.lower()
+    if w.startswith(AN_BEFORE_CONSONANT):
+        return "an"
+    if w.startswith(A_BEFORE_VOWEL):
+        return "a"
+    return "an" if w[:1] in tuple("aeiou") else "a"
 
 
 def served_path(m, manifest, backend):
@@ -500,7 +538,7 @@ def ungraded_paths(b):
 
 def runs_on(b, rows, backend, served):
     """Each compute path's grade on Apple silicon (any chip where nothing
-    was graded there), the default marked: the build's own grade where its
+    was graded there), the default first and marked: the build's own grade where its
     files were graded, else the published one. A path the build's grading
     deliberately left out (D56: the Neural Engine, for a model served
     elsewhere) says so, and borrows no other build's grade."""
@@ -519,7 +557,9 @@ def runs_on(b, rows, backend, served):
         if r["path"] not in {g["path"] for g in own} | not_graded:
             grades.setdefault(r["path"], set()).add(r["grade"])
     out = []
-    for p in BACKEND_PATHS[backend]:
+    # the path sidekick serves the model on first, then the other graded
+    # paths, then any left ungraded, each group in the usual order
+    for p in sorted(BACKEND_PATHS[backend], key=lambda p: (p != served, p not in grades)):
         name = PATH_NAME[p] + (" (default)" if backend == "coreml" and p == served else "")
         if p in grades:
             out.append(f"{name} {max(grades[p])}")

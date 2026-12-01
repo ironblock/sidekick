@@ -587,10 +587,10 @@ class UnservedAneTest(unittest.TestCase):
         rows = [{"path": "coreml-ane", "grade": "F", "precision": "fp16", "chip": "Apple M1 Max"},
                 {"path": "coreml-cpu", "grade": "C", "precision": "fp16", "chip": "Apple M1 Max"}]
         self.assertEqual(model_card.runs_on(b, rows, "coreml", "coreml-gpu"),
-                         "Neural Engine not graded, GPU (default) A, CPU C")
+                         "GPU (default) A, CPU C, Neural Engine not graded")
         # without the record, the published ANE grade stands in, as before
         b["grades"] = b["grades"][:1]
-        self.assertEqual(model_card.runs_on(b, rows, "coreml", "coreml-gpu"), "Neural Engine F, GPU (default) A, CPU C")
+        self.assertEqual(model_card.runs_on(b, rows, "coreml", "coreml-gpu"), "GPU (default) A, Neural Engine F, CPU C")
 
     def regraded_card(self, model, keep_letter=False, keep_row=False):
         """`model`'s card as if its build were regraded under D56: its ANE
@@ -618,9 +618,11 @@ class UnservedAneTest(unittest.TestCase):
 
     def test_a_card_says_not_graded_and_links_why(self):
         card = self.regraded_card(self.EXAMPLE)
-        self.assertIn("graded against the original model on every compute path it runs on but the Neural Engine, "
-                      "where sidekick doesn't serve it.", card)
-        self.assertIn("| Neural Engine not graded, GPU (default) A, CPU C |", card)
+        self.assertIn("converted to Core ML by [sidekick](https://github.com/ironblock/sidekick) for Apple "
+                      "silicon's GPU and CPU. This repository holds one build, `fp16/`, graded against the original "
+                      "model on every compute path it runs on; sidekick doesn't serve it on the Neural Engine, so it "
+                      "isn't graded there.", card)
+        self.assertIn("| GPU (default) A, CPU C, Neural Engine not graded |", card)
         self.assertIn("| Neural Engine | Apple M1 Max | macOS 27.0 | not graded | — | This build |", card)
         self.assertIn("- **Neural Engine:** not graded. sidekick serves this model on the GPU, and doesn't compile "
                       "or grade a model on the Neural Engine where it isn't served there ([why](https://github.com/"
@@ -634,7 +636,8 @@ class UnservedAneTest(unittest.TestCase):
         # The older report still in runs.toml: its letter stands, and the
         # card doesn't also say the path isn't graded.
         card = self.regraded_card(self.EXAMPLE, keep_letter=True, keep_row=True)
-        self.assertIn("| Neural Engine F, GPU (default) A, CPU C |", card)
+        self.assertIn("| GPU (default) A, Neural Engine F, CPU C |", card)
+        self.assertIn("for Apple silicon's Neural Engine, GPU and CPU.", card)
         self.assertIn("on every compute path it runs on.", card)
         self.assertNotIn("not graded", card)
         # Another build's row in models.json is a letter on the card too: the
@@ -642,7 +645,7 @@ class UnservedAneTest(unittest.TestCase):
         # row says it isn't graded.
         card = self.regraded_card(self.EXAMPLE, keep_row=True)
         self.assertIn("on every compute path it runs on.", card)
-        self.assertIn("| Neural Engine not graded, GPU (default) A, CPU C |", card)
+        self.assertIn("| GPU (default) A, CPU C, Neural Engine not graded |", card)
 
     def test_the_committed_cards(self):
         # A build graded before D56, never regraded: its ANE letter stands.
@@ -652,7 +655,7 @@ class UnservedAneTest(unittest.TestCase):
         # A build regraded under D56, its older report gone from runs.toml.
         card = model_card.render("deberta-v3-large-zeroshot-v2.0-c",
                                  build_ids=["deberta-v3-large-zeroshot-v2.0-c/coreml/fp16/3e623a8986cc"])[0]
-        self.assertIn("| Neural Engine not graded, GPU (default) A, CPU C |", card)
+        self.assertIn("| GPU (default) A, CPU C, Neural Engine not graded |", card)
         self.assertNotIn("Neural Engine F", card)
 
     def test_models_json_notes_the_missing_row(self):
@@ -739,6 +742,56 @@ class UnservedAneTest(unittest.TestCase):
         self.assertFalse(release_gate.unserved_ane({"served": "coreml-gpu"}, True), "--grade-unserved-ane")
         self.assertFalse(release_gate.unserved_ane({"served": "coreml-ane"}, False))
         self.assertFalse(release_gate.unserved_ane({}, False), "unknown: served on the ANE, as before")
+
+
+class CardWordingTest(unittest.TestCase):
+    """The card's article and its Neural Engine claims follow how a name is
+    said and where sidekick serves the model."""
+
+    def test_article_follows_pronunciation(self):
+        cases = {
+            # read letter by letter
+            "XLM-RoBERTa": "an", "LFM2 hybrid": "an", "MNLI": "an", "FEVER": "an", "SNLI": "an",
+            "HF": "an", "RoPE": "a", "GPT": "a", "MS MARCO": "an", "UL2": "a",
+            # acronyms said as words
+            "BERT": "a",
+            # words
+            "RoBERTa": "a", "DeBERTa-v3": "a", "ModernBERT": "a", "Llama (MiniCPM5)": "a", "Gemma 3": "a",
+            "Nandi decoder": "a", "Qwen3 decoder": "a", "embedder": "an", "uniform": "a", "unique": "a",
+            "user": "a", "one": "a", "hour": "an", "honest": "an", "umbrella": "an", "open": "an",
+        }
+        for word, art in cases.items():
+            self.assertEqual(model_card.article(word), art, word)
+
+    def test_every_family_in_the_registry_reads_right(self):
+        expected = {"XLM-RoBERTa": "an", "LFM2 hybrid": "an"}
+        import tomllib
+        families = {m["family"] for m in tomllib.loads((model_card.DATA / "models.toml").read_text())["models"].values()}
+        for f in families:
+            self.assertEqual(model_card.article(f), expected.get(f, "a"), f)
+
+    def test_neural_engine_tag_only_where_served(self):
+        gpu = model_card.render("deberta-v3-large-zeroshot-v2.0-c")[0].split("---")[1]
+        ane = model_card.render("nli-minilm2-l6-h768-ane")[0].split("---")[1]
+        self.assertIn("- apple-silicon\n", gpu)
+        self.assertNotIn("- neural-engine", gpu)
+        self.assertIn("- neural-engine\n", ane)
+        onnx = model_card.render("bge-small-en-v1.5", backend="onnx")[0].split("---")[1]
+        self.assertNotIn("- neural-engine", onnx)
+        self.assertNotIn("- apple-silicon", onnx)
+
+    def test_summary_names_a_card_served_on_the_ane_as_before(self):
+        card = model_card.render("nli-minilm2-l6-h768-ane")[0]
+        self.assertIn(", a RoBERTa zero-shot classifier, converted to Core ML by [sidekick]"
+                      "(https://github.com/ironblock/sidekick) for Apple silicon's Neural Engine, GPU and CPU.", card)
+        self.assertIn("| Neural Engine (default) B, GPU A, CPU C |", card)
+
+    def test_summary_of_a_gpu_served_build_names_only_its_paths(self):
+        card = model_card.render("bge-m3-zeroshot-v2.0-c",
+                                 build_ids=["bge-m3-zeroshot-v2.0-c/coreml/fp16/d01a570475b9"])[0]
+        self.assertIn(", an XLM-RoBERTa zero-shot classifier, converted to Core ML", card)
+        self.assertIn("for Apple silicon's GPU and CPU. This repository holds one build", card)
+        self.assertIn("| GPU (default) A, CPU F, Neural Engine not graded |", card)
 
 
 if __name__ == "__main__":
