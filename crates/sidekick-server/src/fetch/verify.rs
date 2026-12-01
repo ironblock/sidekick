@@ -122,6 +122,11 @@ impl LedgerBuild {
     pub fn paths(&self) -> impl Iterator<Item = &str> {
         self.files.iter().flat_map(|f| f.paths.iter().map(String::as_str))
     }
+
+    /// Whether it is an open chat model's build: it has a `chat.toml`.
+    pub fn is_chat(&self) -> bool {
+        self.paths().any(|p| p == sidekick_core::chat_manifest::CHAT_MANIFEST)
+    }
 }
 
 #[derive(Deserialize)]
@@ -140,8 +145,15 @@ pub enum LedgerSource {
     BuiltIn,
 }
 
-/// The ledger's builds of one model for one backend.
+/// The ledger's builds of one model for one backend (the tests'
+/// shorthand; fetch reads every backend's, [`model_builds`]).
+#[cfg(test)]
 pub fn builds(source: &LedgerSource, model: &str, backend: &str) -> anyhow::Result<Vec<LedgerBuild>> {
+    Ok(model_builds(source, model)?.into_iter().filter(|b| b.backend == backend).collect())
+}
+
+/// The ledger's builds of one model, for every backend.
+pub fn model_builds(source: &LedgerSource, model: &str) -> anyhow::Result<Vec<LedgerBuild>> {
     let text = match source {
         LedgerSource::BuiltIn => BUILT_IN.to_string(),
         LedgerSource::File(path) => {
@@ -149,7 +161,7 @@ pub fn builds(source: &LedgerSource, model: &str, backend: &str) -> anyhow::Resu
         }
     };
     let ledger: LedgerFormat = serde_json::from_str(&text).map_err(|e| anyhow::anyhow!("parsing the ledger: {e}"))?;
-    Ok(ledger.builds.into_iter().filter(|b| b.model == model && b.backend == backend).collect())
+    Ok(ledger.builds.into_iter().filter(|b| b.model == model).collect())
 }
 
 /// The most recent upload among `builds` (of `variant`, when given): the
@@ -217,6 +229,7 @@ mod tests {
         assert_eq!((build.variant.as_str(), p.revision.as_str()), ("int8", "r2"), "the latest upload");
         assert_eq!(latest_published(&b, Some("fp16")).unwrap().1.revision, "r1");
         assert!(latest_published(&builds(&src, "m", "onnx").unwrap(), None).is_none(), "never uploaded");
+        assert!(!b[0].is_chat());
         // The built-in ledger parses, whatever it holds.
         builds(&LedgerSource::BuiltIn, "m", "coreml").unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
