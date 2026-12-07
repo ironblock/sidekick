@@ -152,7 +152,7 @@ async fn main() -> anyhow::Result<()> {
     }
     match &args.command {
         Some(Command::Fetch(fetch)) => {
-            let installed = sidekick_server::fetch::run(fetch, &config.models_dir(), &sidekick_server::scan_options(&config))?;
+            let installed = sidekick_server::fetch::run_scanned(fetch, &config.models_dir(), &sidekick_server::scan_options(&config))?;
             // Warm what the daemon will serve: scanned as it scans, with the
             // config's compute units and caps.
             if let (Some(id), false) = (installed, fetch.no_warm) {

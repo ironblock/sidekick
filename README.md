@@ -57,7 +57,7 @@ platforms' archive names are in [docs/INSTALL.md](docs/INSTALL.md).
 **1. Install.**
 
 ```sh
-VERSION=v0.17.0
+VERSION=v0.17.1
 NAME=sidekick-$VERSION-aarch64-apple-darwin
 curl -LO https://github.com/ironblock/sidekick/releases/download/$VERSION/$NAME.tar.gz
 curl -LO https://github.com/ironblock/sidekick/releases/download/$VERSION/$NAME.tar.gz.sha256

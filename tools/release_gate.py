@@ -18,7 +18,9 @@ What it does:
 2. Finds each published model's builds (docs/data/models.toml) in the
    models directories given, and identifies each build in the checksum
    ledger (docs/data/ledger.json, the same hashes `tools/ledger.py verify`
-   compares), so the baseline records exactly which build it graded.
+   compares, less the fetch.toml that `sidekickd fetch` writes beside a
+   build it installs), so the baseline records exactly which build it
+   graded.
    Before any model runs, it checks that models.toml's `served` is the
    path each model's committed manifest serves (`compute_units`).
 3. For each model, one at a time, on its default path (models.toml's
@@ -207,6 +209,9 @@ VARIANT_ORDER = ["fp16", "fp32", "fp16-weights", "int8", "palette8"]
 MANIFESTS = ("manifest.toml", "classifier.toml", "chat.toml")
 # A chat model's published build, by its weights (the ledger's variant).
 CHAT_VARIANT = "palette8"
+# What `sidekickd fetch` writes beside a build it installs: where it came
+# from. It isn't part of the build, so hashing the build leaves it out.
+FETCH_RECORD = "fetch.toml"
 # The chat sample: the first CHAT_ITEMS items of each family, prompt-only, and
 # guided for the families whose requests carry a schema.
 CHAT_ITEMS = 12
@@ -358,7 +363,7 @@ class HashCache:
 
     def tree(self, root: Path) -> dict:
         files = {}
-        for rel, p in ledger_tool.walk(root):
+        for rel, p in ledger_tool.walk(root, excludes=(FETCH_RECORD,)):
             st = p.stat()
             key = f"{st.st_dev}:{st.st_ino}:{st.st_size}:{st.st_mtime_ns}"
             if key not in self.cache:
