@@ -210,4 +210,8 @@ It never searches system paths. If none is there, or the library doesn't
 load, the onnx models are skipped with the reason and everything else
 serves; `/health`'s `onnx.runtime` says which library loaded, or why none
 did. A runtime of another minor version than the one sidekick is tested
-with ([INSTALL.md](INSTALL.md#onnx-runtime)) loads with a warning.
+with ([INSTALL.md](INSTALL.md#onnx-runtime)) loads with a warning. sidekick
+turns ONNX Runtime's telemetry off whichever runtime it loads, but
+Microsoft's builds from 1.29 on carry a telemetry client that this hasn't
+been verified to silence; see D40's December 2026 amendment before
+pointing the daemon at one.
