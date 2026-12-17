@@ -97,9 +97,13 @@ mod loader {
         // Before ONNX Runtime first reads XCR0 on this thread.
         crate::avx512::enable_on_this_thread();
         let version = library_version(&library)?;
+        // ort turns ONNX Runtime's telemetry on unless told otherwise, and
+        // Microsoft's builds from 1.29 on carry an uploader for it (D40):
+        // a local daemon sends nothing, whichever runtime it is pointed at.
         ort::init_from(&library)
             .map_err(|e| format!("can't load ONNX Runtime: {e}"))?
             .with_name("sidekick")
+            .with_telemetry(false)
             .commit();
         let pinned_minor = PINNED_VERSION.rsplit_once('.').map_or(PINNED_VERSION, |(m, _)| m);
         let warning = (!version.starts_with(&format!("{pinned_minor}.")))
