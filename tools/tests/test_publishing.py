@@ -462,6 +462,18 @@ class ModelCardTest(unittest.TestCase):
         self.assertNotIn("extra_gated_prompt", card)
         self.assertIn("## Checksums", card)
 
+    def test_a_tokenizer_json_that_differs_from_upstream_is_named(self):
+        changes = lambda model: next(l for l in model_card.render(model)[0].splitlines()
+                                     if l.startswith("| Changes in this repository"))
+        self.assertIn("`tokenizer.json` re-serialized", changes("nli-minilm2-l6-h768"))
+        self.assertIn("generated from the upstream vocabulary", changes("nlptown-sentiment"))
+        self.assertNotIn("tokenizer.json", changes("bge-small-en-v1.5"))
+        m = dict(model_card.INPUTS["models"]["bge-small-en-v1.5"])
+        del m["upstream_tokenizer"]
+        builds = model_card.select_builds("bge-small-en-v1.5", "coreml")
+        with self.assertRaises(SystemExit):
+            model_card.tokenizer_change("bge-small-en-v1.5", m, builds)
+
     def test_front_matter_is_complete(self):
         card = model_card.render("bge-small-en-v1.5", build_ids=[BGE_COREML])[0]
         front = card.split("---\n")[1]

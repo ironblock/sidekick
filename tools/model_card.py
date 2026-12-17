@@ -19,7 +19,8 @@ breaks a published card. --check resolves every link against the working
 tree, which is what the tag will hold.
 
 The card is generated from committed data, never written by hand:
-- docs/data/models.toml: the model's name, family, task and checkpoint;
+- docs/data/models.toml: the model's name, family, task and checkpoint,
+  and the sha256 of the checkpoint's tokenizer.json (`upstream_tokenizer`);
 - the committed manifest (examples/manifests/, examples/classifiers/): its
   dimensions, compute units and converter;
 - docs/data/models.json: the fidelity grades per path and chip, and the
@@ -812,6 +813,28 @@ def training(lic):
     return "\n".join(out)
 
 
+def tokenizer_change(model, m, builds):
+    """How the builds' tokenizer.json differs from the upstream revision's
+    (models.toml's `upstream_tokenizer`: that file's sha256, or "none"
+    where the revision has none), as a clause of the card's changes; empty
+    when the builds ship upstream's file unchanged."""
+    shipped = {e["sha256"] for b in builds for e in b["files"] if "tokenizer.json" in e["paths"]}
+    if not shipped:
+        return ""
+    upstream = m.get("upstream_tokenizer")
+    if upstream is None:
+        raise SystemExit(f"{model}: models.toml has no upstream_tokenizer (the sha256 of tokenizer.json at the "
+                         f"source revision, or \"none\") to compare the shipped tokenizer.json with")
+    if upstream == "none":
+        return (", and a `tokenizer.json` generated from the upstream vocabulary files by the tokenizers "
+                "library, since the upstream revision has none")
+    if shipped == {upstream}:
+        return ""
+    return (", and `tokenizer.json` re-serialized: the upstream tokenizer with its padding and truncation "
+            "settings removed (sidekick applies its own), written out again by the tokenizers library, so "
+            "the file differs from upstream's")
+
+
 def original(model, m, manifest_text, backend, builds, lic, link):
     repo, rev = split_source(m["source"])
     base = lic["base_model"] or "None declared"
@@ -831,8 +854,8 @@ def original(model, m, manifest_text, backend, builds, lic, link):
             ["Base model", base],
             ["Changes in this repository",
              f"Converted to {BACKEND_NAME[backend]} in {' and '.join(weights).lower()}"
-             + (f" by `{conv}`" if conv else "") + ", with a sidekick manifest added. "
-             + link("reproduce", "Reproduce it")]]
+             + (f" by `{conv}`" if conv else "") + ", with a sidekick manifest added"
+             + tokenizer_change(model, m, builds) + ". " + link("reproduce", "Reproduce it")]]
     files = carried_files(lic)
     if files:
         rows.append(["Also included, as the licence requires", ", ".join(f"`{f}`" for f in files)])

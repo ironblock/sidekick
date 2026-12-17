@@ -3,12 +3,16 @@
 # revision it was converted from (the committed manifest's `source`, or the
 # parity reference's where the manifest has none), and the path sidekick
 # serves its Core ML build on by default. Hand-kept; one table per model id.
+# `upstream_tokenizer` is the sha256 of tokenizer.json at that revision, or
+# "none" where it has none: tools/model_card.py compares it with the
+# tokenizer.json a build ships, and says on the card when the two differ.
 
 [models."all-minilm-l6-v2"]
 name = "all-MiniLM-L6-v2"
 family = "BERT"
 task = "embed"
 source = "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+upstream_tokenizer = "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"
 served = "coreml-ane"
 
 [models."bge-small-en-v1.5"]
@@ -16,6 +20,7 @@ name = "bge-small-en-v1.5"
 family = "BERT"
 task = "embed"
 source = "BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+upstream_tokenizer = "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
 served = "coreml-ane"
 
 [models."e5-small-v2"]
@@ -30,6 +35,7 @@ name = "gte-modernbert-base"
 family = "ModernBERT"
 task = "embed"
 source = "Alibaba-NLP/gte-modernbert-base@e7f32e3c00f91d699e8c43b53106206bcc72bb22"
+upstream_tokenizer = "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30"
 served = "coreml-ane"
 
 [models."embeddinggemma-300m"]
@@ -37,6 +43,7 @@ name = "embeddinggemma-300m"
 family = "Gemma 3"
 task = "embed"
 source = "google/embeddinggemma-300m@57c266a740f537b4dc058e1b0cda161fd15afa75"
+upstream_tokenizer = "6852f8d561078cc0cebe70ca03c5bfdd0d60a45f9d2e0e1e4cc05b68e9ec329e"
 served = "coreml-ane"
 
 [models."embeddinggemma-2"]
@@ -44,6 +51,7 @@ name = "embeddinggemma-2"
 family = "Gemma 4"
 task = "embed"
 source = "google/embeddinggemma-2@914f7f89142e33e77833254d9c9b90c3cef7303b"
+upstream_tokenizer = "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4"
 served = "coreml-ane"
 
 [models."f2llm-v2-160m"]
@@ -51,6 +59,7 @@ name = "F2LLM-v2-160M"
 family = "Qwen3 decoder"
 task = "embed"
 source = "codefuse-ai/F2LLM-v2-160M@4ffe22c31406fc321b65a05b15563d38275ee51f"
+upstream_tokenizer = "7e295e5bb91a3d35335f92fa4294a6e4e0ab4aa586db853e14312a62135bfddc"
 served = "coreml-ane"
 
 [models."lfm2.5-embedding-350m"]
@@ -58,6 +67,7 @@ name = "LFM2.5-Embedding-350M"
 family = "LFM2 hybrid"
 task = "embed"
 source = "LiquidAI/LFM2.5-Embedding-350M@f35ae2c91d687658dbf1f2b449382f0b019b9808"
+upstream_tokenizer = "eb89449ddea8caaff6bcefc4993f30da173f3f1c6f30ad96bc964863f692f1cf"
 served = "coreml-ane"
 
 [models."qwen3-embedding-0.6b"]
@@ -65,6 +75,7 @@ name = "Qwen3-Embedding-0.6B"
 family = "Qwen3 decoder"
 task = "embed"
 source = "Qwen/Qwen3-Embedding-0.6B@97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+upstream_tokenizer = "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a"
 served = "coreml-ane"
 
 [models."nlptown-sentiment"]
@@ -72,6 +83,7 @@ name = "nlptown-sentiment"
 family = "BERT"
 task = "classify"
 source = "nlptown/bert-base-multilingual-uncased-sentiment@8f6f4e3a8f70be4b65d3a4a8762b6d781cda240d"
+upstream_tokenizer = "none"
 served = "coreml-ane"
 
 [models."laya-en"]
@@ -86,6 +98,7 @@ name = "laya-typed-decisions"
 family = "ModernBERT"
 task = "classify"
 source = "convaiinnovations/laya-typed-decisions@1a793eb568e6718f15941d08f85432581df534e3"
+upstream_tokenizer = "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30"
 served = "coreml-ane"
 
 [models."julia-1"]
@@ -107,6 +120,7 @@ name = "lumma-fev-0.1b"
 family = "Nandi decoder"
 task = "classify"
 source = "FrontiersMind/Lumma-fev-0.1b@085f4705aa860a6404d6cc3ff17de8a2969ac0f4"
+upstream_tokenizer = "dc858b896e5a8c86097420a23a90b8a0ad4d2ad23250e1fae99b89f525120c90"
 served = "coreml-ane"
 
 [models."agent-jev"]
@@ -114,6 +128,7 @@ name = "agent-jev"
 family = "Qwen3 decoder"
 task = "classify"
 source = "aimeigaoshou/agent-jev@0e2593e6e6c0eade0700712ac13c4389aa7654cc"
+upstream_tokenizer = "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539"
 served = "coreml-gpu"
 
 [models."ms-marco-minilm-l6-v2"]
@@ -121,6 +136,7 @@ name = "ms-marco-minilm-l6-v2"
 family = "BERT"
 task = "rerank"
 source = "cross-encoder/ms-marco-MiniLM-L6-v2@233902d25c440f23af6f7d6e94d2946bac0bee0a"
+upstream_tokenizer = "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
 served = "coreml-ane"
 
 [models."nli-minilm2-l6-h768"]
@@ -128,6 +144,7 @@ name = "nli-MiniLM2-L6-H768"
 family = "RoBERTa"
 task = "classify"
 source = "cross-encoder/nli-MiniLM2-L6-H768@b95119ce93d3e065de6214e38cd4a97b0f2f2c6d"
+upstream_tokenizer = "82139106e603ee4e1d5bc99d056ccbed5a92bc24848b1b5a7137c26e00d0dbf6"
 served = "coreml-gpu"
 
 [models."nli-deberta-v3-xsmall"]
@@ -135,6 +152,7 @@ name = "nli-deberta-v3-xsmall"
 family = "DeBERTa-v3"
 task = "classify"
 source = "cross-encoder/nli-deberta-v3-xsmall@a150876415327c80daeff35ca6f68f5ed8cf5c24"
+upstream_tokenizer = "5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964"
 served = "coreml-gpu"
 
 [models."nli-deberta-v3-small"]
@@ -142,6 +160,7 @@ name = "nli-deberta-v3-small"
 family = "DeBERTa-v3"
 task = "classify"
 source = "cross-encoder/nli-deberta-v3-small@fa2804872c3b4bd748f38c0185cc85775361e735"
+upstream_tokenizer = "5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964"
 served = "coreml-gpu"
 
 [models."nli-deberta-v3-base"]
@@ -149,6 +168,7 @@ name = "nli-deberta-v3-base"
 family = "DeBERTa-v3"
 task = "classify"
 source = "cross-encoder/nli-deberta-v3-base@6c749ce3425cd33b46d187e45b92bbf96ee12ec7"
+upstream_tokenizer = "5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964"
 served = "coreml-gpu"
 
 [models."roberta-large-mnli"]
@@ -156,6 +176,7 @@ name = "roberta-large-mnli"
 family = "RoBERTa"
 task = "classify"
 source = "FacebookAI/roberta-large-mnli@2a8f12d27941090092df78e4ba6f0928eb5eac98"
+upstream_tokenizer = "847bbeab6174d66a88898f729d52fa8d355fafe1bea101cf960dd404581df70e"
 served = "coreml-gpu"
 
 [models."nli-minilm2-l6-h768-ane"]
@@ -163,6 +184,7 @@ name = "nli-MiniLM2-L6-H768 (ANE build)"
 family = "RoBERTa"
 task = "classify"
 source = "cross-encoder/nli-MiniLM2-L6-H768@b95119ce93d3e065de6214e38cd4a97b0f2f2c6d"
+upstream_tokenizer = "82139106e603ee4e1d5bc99d056ccbed5a92bc24848b1b5a7137c26e00d0dbf6"
 served = "coreml-ane"
 
 [models."deberta-v3-base-zeroshot-v2.0-c"]
@@ -170,6 +192,7 @@ name = "deberta-v3-base-zeroshot-v2.0-c"
 family = "DeBERTa-v3"
 task = "classify"
 source = "MoritzLaurer/deberta-v3-base-zeroshot-v2.0-c@bddf8c5411c34ac3565e16e04384fd68b2618dda"
+upstream_tokenizer = "05402ffae6dd382a8491b1d29bfc139bec5d332662e86a026f433ce54c25c202"
 served = "coreml-gpu"
 
 [models."deberta-v3-large-zeroshot-v2.0-c"]
@@ -177,6 +200,7 @@ name = "deberta-v3-large-zeroshot-v2.0-c"
 family = "DeBERTa-v3"
 task = "classify"
 source = "MoritzLaurer/deberta-v3-large-zeroshot-v2.0-c@b2730f16019076bb0009481121efbe4705e0e378"
+upstream_tokenizer = "05402ffae6dd382a8491b1d29bfc139bec5d332662e86a026f433ce54c25c202"
 served = "coreml-gpu"
 
 [models."roberta-large-zeroshot-v2.0-c"]
@@ -184,6 +208,7 @@ name = "roberta-large-zeroshot-v2.0-c"
 family = "RoBERTa"
 task = "classify"
 source = "MoritzLaurer/roberta-large-zeroshot-v2.0-c@4c24ed4bba5af8d3162604abc2a141b9d2183ecc"
+upstream_tokenizer = "1e6506713f00e34406a757acb80f9f3233c1c3950857d32bbc41bcd419d5d8b6"
 served = "coreml-gpu"
 
 [models."bge-m3-zeroshot-v2.0-c"]
@@ -191,6 +216,7 @@ name = "bge-m3-zeroshot-v2.0-c"
 family = "XLM-RoBERTa"
 task = "classify"
 source = "MoritzLaurer/bge-m3-zeroshot-v2.0-c@705510dfe0f35d223a4bf6f5d2695ec5fd162341"
+upstream_tokenizer = "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790"
 served = "coreml-gpu"
 
 [models."modernbert-large-zeroshot-v2.0"]
@@ -198,6 +224,7 @@ name = "ModernBERT-large-zeroshot-v2.0"
 family = "ModernBERT"
 task = "classify"
 source = "MoritzLaurer/ModernBERT-large-zeroshot-v2.0@a51e07b524299e309dd2b88d48b0cfa2bd9ec598"
+upstream_tokenizer = "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30"
 served = "coreml-gpu"
 license_note = "trained partly on ANLI (CC BY-NC 4.0); whether that restriction applies to the weights is unsettled; treat as non-commercial unless you've cleared it"
 
@@ -206,4 +233,5 @@ name = "MiniCPM5-2B"
 family = "Llama (MiniCPM5)"
 task = "chat"
 source = "openbmb/MiniCPM5-2B@f97400052a43d642bbc6e9975e2397e3ae6a6b52"
+upstream_tokenizer = "3e065a558a034185fe299917b398685c1facd0169a9eea1e629eb30c171fed81"
 served = "coreml-ane"
