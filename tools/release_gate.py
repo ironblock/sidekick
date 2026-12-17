@@ -360,6 +360,8 @@ class HashCache:
 
     def tree(self, root: Path) -> dict:
         files = {}
+        # ledger.hash_tree's files, hashed through this cache: the glob has no
+        # wildcard, so it skips only a top-level FETCH_RECORD, as hash_tree does.
         for rel, p in ledger_tool.walk(root, excludes=(ledger_tool.FETCH_RECORD,)):
             st = p.stat()
             key = f"{st.st_dev}:{st.st_ino}:{st.st_size}:{st.st_mtime_ns}"

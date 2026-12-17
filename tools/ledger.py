@@ -87,7 +87,8 @@ IGNORED = (".DS_Store",)
 # What `sidekickd fetch` writes at the top of a directory it installs: where
 # the build came from and what was verified. It isn't part of the build, so
 # hashing a build leaves it out (a file of that name deeper in a build is
-# part of the build).
+# part of the build). It must match PROVENANCE in
+# crates/sidekick-server/src/fetch/install.rs.
 FETCH_RECORD = "fetch.toml"
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
