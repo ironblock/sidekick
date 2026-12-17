@@ -225,11 +225,12 @@ impl OpenModel {
         if let Some(reason) = ready.probe.status().failed {
             return Err(self.fail(reason));
         }
-        // After Foundation Models' turn its model has likely evicted the
-        // decoder's programs, and the first call runs them back: a cost the
-        // lane scheduled, counted as a reload rather than a stall (#198).
-        // (After another open model's turn, this one has just loaded, and
-        // the load's first calls aren't timed anyway.)
+        // After another model's turn on the Neural Engine (Foundation
+        // Models', in practice), its work has likely evicted the decoder's
+        // programs, and the first call runs them back: a cost the lane
+        // scheduled, counted as a reload rather than a stall (#198). (After
+        // another open model's turn, this one has just loaded, and the
+        // load's first calls aren't timed anyway.)
         if permit.after().is_some() {
             ready.probe.expect_reload();
         }
@@ -246,6 +247,10 @@ impl OpenModel {
             self.lane.forget(&self.spec.id);
             return Err(Error::Inference(format!("`{}`'s decoder thread is gone", self.spec.id)));
         }
+        // The decoder runs this job: the next turn of another model follows
+        // this one. A request that returned before here didn't use the
+        // Neural Engine, and isn't recorded.
+        permit.used();
         self.requests.fetch_add(1, Ordering::Relaxed);
         let mut flight = InFlight {
             permit: Some(permit),
@@ -710,7 +715,9 @@ mod tests {
         assert_eq!(r.content, "abcdef");
     }
 
-    /// A Foundation Models stand-in that records when it ran.
+    /// A Foundation Models stand-in that records when it ran, and tells
+    /// the lane it generated, as the real backend does at its first
+    /// snapshot.
     struct Afm(Arc<Mutex<Vec<&'static str>>>);
 
     #[async_trait::async_trait]
@@ -721,9 +728,29 @@ mod tests {
         async fn availability(&self) -> Availability {
             Availability::Available
         }
-        async fn complete(&self, _: ChatRequest) -> Result<ChatResponse> {
+        async fn complete(&self, req: ChatRequest) -> Result<ChatResponse> {
             self.0.lock().unwrap().push("afm");
+            if let Some(hold) = &req.hold {
+                hold.started();
+            }
             Ok(ChatResponse { content: "fm".into(), finish: FinishReason::Stop, usage: Usage::default(), constrained: false })
+        }
+    }
+
+    /// A Foundation Models stand-in that takes its turn but fails before
+    /// generating anything, as for a bad request or an unavailable model.
+    struct FailingAfm;
+
+    #[async_trait::async_trait]
+    impl ChatBackend for FailingAfm {
+        fn id(&self) -> &str {
+            "apple-fm"
+        }
+        async fn availability(&self) -> Availability {
+            Availability::Available
+        }
+        async fn complete(&self, _: ChatRequest) -> Result<ChatResponse> {
+            Err(Error::GuidedGeneration("unsupported guide".into()))
         }
     }
 
@@ -781,19 +808,48 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_turn_that_never_used_the_neural_engine_isnt_a_handover() {
+        let lane = lane(4);
+        let knobs = Knobs::default();
+        let expected = knobs.reloads_expected.clone();
+        let (m, _) = model_with("m", &lane, "ok", Duration::ZERO, Duration::from_secs(10), knobs);
+        m.complete(ask("x", None)).await.unwrap();
+        // apple-fm took its turn but failed before generating.
+        let afm = LanedChat::new(Arc::new(FailingAfm), lane.clone(), Duration::from_secs(10));
+        assert!(afm.complete(ask("y", None)).await.is_err());
+        // Another open model took its turn but had failed, so it returned
+        // before swapping models.
+        let (b, _) = model("b", &lane, "ok", Duration::ZERO, Duration::from_secs(10));
+        *b.failed.lock().unwrap() = Some("hung".into());
+        assert!(b.complete(ask("x", None)).await.is_err());
+        assert_eq!(lane.resident().map(|(e, _)| e.model.clone()).as_deref(), Some("m"));
+        // `m` follows its own last turn: no reload is announced.
+        m.complete(ask("x", None)).await.unwrap();
+        assert_eq!(expected.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
     async fn a_permit_names_the_model_whose_turn_came_before() {
         let lane = lane(4);
         let far = tokio::time::Instant::now() + Duration::from_secs(10);
-        let first = lane.acquire("a", far, Duration::from_secs(10)).await.unwrap();
+        let turn = |model: &'static str| lane.acquire(model, far, Duration::from_secs(10));
+        let first = turn("a").await.unwrap();
         assert_eq!(first.after(), None);
+        first.used();
         drop(first);
-        let again = lane.acquire("a", far, Duration::from_secs(10)).await.unwrap();
+        let again = turn("a").await.unwrap();
         assert_eq!(again.after(), None, "the same model again");
+        again.used();
         drop(again);
-        let other = lane.acquire("apple-fm", far, Duration::from_secs(10)).await.unwrap();
-        assert_eq!(other.after(), Some("a"));
+        // A turn that never used the Neural Engine isn't recorded.
+        let unused = turn("apple-fm").await.unwrap();
+        assert_eq!(unused.after(), Some("a"));
+        drop(unused);
+        assert_eq!(turn("a").await.unwrap().after(), None);
+        let other = turn("apple-fm").await.unwrap();
+        other.used();
         drop(other);
-        assert_eq!(lane.acquire("a", far, Duration::from_secs(10)).await.unwrap().after(), Some("apple-fm"));
+        assert_eq!(turn("a").await.unwrap().after(), Some("apple-fm"));
     }
 
     #[tokio::test]

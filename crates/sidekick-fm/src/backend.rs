@@ -3,7 +3,7 @@ use crate::engine::{EngineResponse, EngineUsage, RespondOptions, SessionEngine};
 use sidekick_core::shaping::{shape, Diverged, StreamShaper};
 use sidekick_core::{
     Availability, ChatBackend, ChatMessage, ChatRequest, ChatResponse, DeltaSink, Error,
-    FinishReason, ModelInfo, Result, Role, Usage,
+    FinishReason, ModelInfo, Result, Role, Usage, WorkHold,
 };
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -159,14 +159,20 @@ impl<E: SessionEngine> SessionChatBackend<E> {
     /// stops it at its next snapshot: a blocking `respond` can't be stopped,
     /// and would keep Foundation Models generating, and the Neural Engine
     /// busy, until its reply was complete (#197). A stopped generation is
-    /// an error, and leaves the session unusable.
+    /// an error, and leaves the session unusable. The first snapshot tells
+    /// `hold` that the model has begun generating.
     fn respond_collected(
         engine: &E,
         turn: &mut Turn<E::Session>,
         opts: &RespondOptions,
         cancel: &AtomicBool,
+        hold: Option<&WorkHold>,
     ) -> Result<EngineResponse> {
-        let mut on_snapshot = |_: &str| !cancel.load(Ordering::Relaxed);
+        let mut started = Started::new(hold);
+        let mut on_snapshot = |_: &str| {
+            started.mark();
+            !cancel.load(Ordering::Relaxed)
+        };
         let streamed = engine.respond_stream(&mut turn.session, &turn.prompt, opts, &mut on_snapshot)?;
         if streamed.cancelled {
             return Err(stopped_early());
@@ -188,6 +194,8 @@ impl<E: SessionEngine> SessionChatBackend<E> {
             top_p: req.top_p,
             seed: req.seed,
             max_tokens: req.max_tokens,
+            // Only the final reply is read.
+            snapshot_text: false,
         };
 
         // A `LanguageModelSession` that failed mid-generation may be left in
@@ -195,12 +203,13 @@ impl<E: SessionEngine> SessionChatBackend<E> {
         // out of the cache and is never re-filed). Transient failures get one
         // retry on a fresh session, which needs the full replay prompt since
         // it has no history, unless the request has been given up on.
-        let response = match Self::respond_collected(engine, &mut turn, &opts, cancel) {
+        let hold = req.hold.as_ref();
+        let response = match Self::respond_collected(engine, &mut turn, &opts, cancel, hold) {
             Ok(response) => response,
             Err(e) if is_recoverable(&e) && !cancel.load(Ordering::Relaxed) => {
                 turn.session = engine.create(&turn.instructions)?;
                 turn.prompt = Self::replay_prompt(&turn.history);
-                Self::respond_collected(engine, &mut turn, &opts, cancel)?
+                Self::respond_collected(engine, &mut turn, &opts, cancel, hold)?
             }
             Err(e) => return Err(e),
         };
@@ -254,7 +263,9 @@ impl<E: SessionEngine> SessionChatBackend<E> {
             top_p: req.top_p,
             seed: req.seed,
             max_tokens: req.max_tokens,
+            snapshot_text: true,
         };
+        let mut started = Started::new(req.hold.as_ref());
 
         let mut retried = false;
         let (streamed, shaper, halted) = loop {
@@ -263,6 +274,7 @@ impl<E: SessionEngine> SessionChatBackend<E> {
             let mut halted = false;
             let result = {
                 let mut on_snapshot = |snapshot: &str| -> bool {
+                    started.mark();
                     if cancel.load(Ordering::Relaxed) {
                         halted = true;
                         return false;
@@ -285,7 +297,13 @@ impl<E: SessionEngine> SessionChatBackend<E> {
             };
             match result {
                 Ok(streamed) => break (streamed, shaper, halted),
-                Err(e) if !retried && !sent_any && !halted && is_recoverable(&e) => {
+                Err(e)
+                    if !retried
+                        && !sent_any
+                        && !halted
+                        && is_recoverable(&e)
+                        && !cancel.load(Ordering::Relaxed) =>
+                {
                     retried = true;
                     turn.session = engine.create(&turn.instructions)?;
                     turn.prompt = Self::replay_prompt(&turn.history);
@@ -384,6 +402,28 @@ struct CancelOnDrop(Arc<AtomicBool>);
 impl Drop for CancelOnDrop {
     fn drop(&mut self) {
         self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Tells a request's hold, once, that the model has begun generating: at
+/// its first snapshot. A request that fails before any (Foundation Models
+/// unavailable, a bad request, a refused or overflowing prompt) isn't
+/// reported as having used the Neural Engine, so the lane doesn't announce
+/// a reload to the next open model, and a slow first call there stays a
+/// stall.
+struct Started<'a> {
+    hold: Option<&'a WorkHold>,
+}
+
+impl<'a> Started<'a> {
+    fn new(hold: Option<&'a WorkHold>) -> Self {
+        Self { hold }
+    }
+
+    fn mark(&mut self) {
+        if let Some(hold) = self.hold.take() {
+            hold.started();
+        }
     }
 }
 
@@ -668,6 +708,69 @@ mod tests {
             .unwrap_err();
         assert!(matches!(err, Error::Inference(_)));
         assert_eq!(b.engine.creates.load(Ordering::SeqCst), 1, "no retry session");
+    }
+
+    #[test]
+    fn a_transient_error_after_the_request_was_abandoned_is_not_retried() {
+        // The request timed out or its client left while Foundation Models
+        // failed: a retry would only take the Neural Engine for nobody.
+        type B = SessionChatBackend<MockEngine>;
+        let b = backend();
+        let cancel = AtomicBool::new(true);
+        for stream in [false, true] {
+            let creates = b.engine.creates.load(Ordering::SeqCst);
+            b.engine.fail_with.lock().unwrap().push(Error::Transient("concurrentRequests".into()));
+            let r = req(vec![ChatMessage::new(Role::User, "hi")]);
+            let err = match stream {
+                false => B::run_sync(&b.engine, &b.cache, r, &cancel),
+                true => B::run_stream_sync(&b.engine, &b.cache, r, &mut |_| true, &cancel),
+            }
+            .unwrap_err();
+            assert!(matches!(err, Error::Transient(_)), "{err:?}");
+            assert_eq!(b.engine.creates.load(Ordering::SeqCst) - creates, 1, "no retry session");
+        }
+    }
+
+    /// Counts [`Hold::started`] calls, as the chat lane's turn hears them.
+    #[derive(Default)]
+    struct CountingHold(AtomicUsize);
+
+    impl sidekick_core::Hold for CountingHold {
+        fn started(&self) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_hold_hears_when_generation_starts_and_only_then() {
+        let b = backend();
+        for stream in [false, true] {
+            let hold = Arc::new(CountingHold::default());
+            let ask = |text: &str| ChatRequest {
+                messages: vec![ChatMessage::new(Role::User, text)],
+                hold: Some(sidekick_core::WorkHold(hold.clone())),
+                ..Default::default()
+            };
+            let complete = |r| async {
+                match stream {
+                    false => b.complete(r).await,
+                    true => b.complete_stream(r, Box::new(|_| true)).await,
+                }
+            };
+            complete(ask("hi")).await.unwrap();
+            assert_eq!(hold.0.load(Ordering::SeqCst), 1, "once, at the first snapshot");
+            // A request that fails before generating anything: the lane
+            // mustn't announce a reload after it.
+            let hold = Arc::new(CountingHold::default());
+            b.engine.fail_with.lock().unwrap().push(Error::ContextOverflow { limit: 4096, actual: None });
+            let r = ChatRequest {
+                messages: vec![ChatMessage::new(Role::User, "too long")],
+                hold: Some(sidekick_core::WorkHold(hold.clone())),
+                ..Default::default()
+            };
+            complete(r).await.unwrap_err();
+            assert_eq!(hold.0.load(Ordering::SeqCst), 0);
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1065,6 +1168,8 @@ mod tests {
         /// Set once a generation has returned, stopped or not.
         ended: Arc<AtomicUsize>,
         schemas: Mutex<Vec<bool>>,
+        /// Each turn's `RespondOptions::snapshot_text`.
+        snapshot_texts: Mutex<Vec<bool>>,
         creates: AtomicUsize,
     }
 
@@ -1076,6 +1181,7 @@ mod tests {
                 delivered: Arc::default(),
                 ended: Arc::default(),
                 schemas: Mutex::default(),
+                snapshot_texts: Mutex::default(),
                 creates: AtomicUsize::new(0),
             }
         }
@@ -1102,6 +1208,7 @@ mod tests {
         ) -> Result<StreamedResponse> {
             assert!(!s.interrupted, "reused an interrupted session");
             self.schemas.lock().unwrap().push(o.schema.is_some());
+            self.snapshot_texts.lock().unwrap().push(o.snapshot_text);
             let mut text = String::new();
             let mut cancelled = false;
             for i in 0..self.snapshots {
@@ -1154,12 +1261,19 @@ mod tests {
         let r = b.complete(guided).await.unwrap();
         assert_eq!((r.content.as_str(), r.constrained), (r#"{"a":1,"b":2}"#, true));
         assert_eq!(*b.engine.schemas.lock().unwrap(), [false, true]);
+        // Collected turns don't ask for each snapshot's text: only the
+        // final reply is read.
+        assert_eq!(*b.engine.snapshot_texts.lock().unwrap(), [false, false]);
         // A completed turn is kept for its follow-up, as before.
         let mut second = first;
         second.push(ChatMessage::new(Role::Assistant, "0 1 2 "));
         second.push(ChatMessage::new(Role::User, "again"));
         b.complete(req(second)).await.unwrap();
         assert_eq!(b.engine.creates.load(Ordering::SeqCst), 2, "the follow-up resumed the first session");
+        // A stream needs its snapshots' text.
+        let streamed = b.complete_stream(req(vec![ChatMessage::new(Role::User, "count")]), Box::new(|_| true));
+        assert_eq!(streamed.await.unwrap().content, "0 1 2 ");
+        assert_eq!(*b.engine.snapshot_texts.lock().unwrap(), [false, false, false, true]);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1186,6 +1300,11 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_dropped_request_stops_generation() {
         // A client that leaves drops the request's future: no timeout fires.
+        // The server drops a non-streamed handler's future with its
+        // connection; a streamed request's work runs in a task of its own,
+        // which the chat route aborts through `AbortOnDrop`
+        // (sidekick-server's api/chat.rs) when the response body is
+        // dropped. Aborting the task here does what both do there.
         let engine = PacedEngine::new(200, Duration::from_millis(10));
         let (delivered, ended) = (engine.delivered.clone(), engine.ended.clone());
         let b = Arc::new(paced(engine, Duration::from_secs(60)));

@@ -22,7 +22,7 @@ pub mod shaping;
 
 pub use chat::{
     ChatBackend, ChatMessage, ChatRequest, ChatResponse, DeltaSink, FinishReason, ModelInfo, Role,
-    Usage, WorkHold,
+    Usage, Hold, WorkHold,
 };
 pub use classify::{
     activate, check_hypothesis_template, nli_value, ClassifyParams, ClassifyTask, Classifier, NliPair, NliPairs, PairParams,

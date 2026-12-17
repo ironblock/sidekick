@@ -1,14 +1,15 @@
 // Foundation Models C-ABI shim for sidekick.
 //
 // Exposes a deliberately tiny surface: availability probing, model info,
-// session create/free, and a blocking respond and a streamed one, each with
-// optional guided generation from a schema the Rust side has already
-// validated (see `dynamicSchema`) and a sampling mode. All strings cross
-// the boundary as (pointer, length) UTF-8 buffers; every buffer returned to
-// Rust is malloc'd here and freed by Rust via sk_fm_buf_free/
-// sk_fm_string_free.
+// session create/free, and a streamed respond, with optional guided
+// generation from a schema the Rust side has already validated (see
+// `dynamicSchema`) and a sampling mode. There is no blocking respond: a
+// generation that can't be stopped would outlive its request's timeout
+// (#197). All strings cross the boundary as (pointer, length) UTF-8
+// buffers; every buffer returned to Rust is malloc'd here and freed by Rust
+// via sk_fm_buf_free/sk_fm_string_free.
 //
-// respond() returns a JSON envelope rather than bare text so it can carry
+// The respond call returns a JSON envelope rather than bare text so it can carry
 // token usage, a truncation flag, and a *typed* error classification (see
 // `classify`) without a C header for Swift and Rust to agree on. The Rust
 // side parses it in src/envelope.rs.
@@ -424,57 +425,6 @@ private struct SchemaError: Error, @unchecked Sendable {
     let envelope: [String: Any]
 }
 
-@available(macOS 26.0, *)
-private func respondEnvelope(
-    session: LanguageModelSession,
-    prompt: String,
-    schemaText: String,
-    options: GenerationOptions,
-    maxTokens: Int
-) async -> [String: Any] {
-    let schema: GenerationSchema?
-    switch parseSchema(schemaText) {
-    case .success(let parsed): schema = parsed
-    case .failure(let bad): return bad.envelope
-    }
-
-    do {
-        let text: String
-        var usage: Any = NSNull()
-        var outputTokens: Int?
-        if let schema {
-            let response = try await session.respond(to: prompt, schema: schema, options: options)
-            text = response.content.jsonString
-            #if SK_SDK_27
-            if #available(macOS 27.0, *) {
-                usage = usageJSON(response.usage)
-                outputTokens = response.usage.output.totalTokenCount
-            }
-            #endif
-        } else {
-            let response = try await session.respond(to: prompt, options: options)
-            text = response.content
-            #if SK_SDK_27
-            if #available(macOS 27.0, *) {
-                usage = usageJSON(response.usage)
-                outputTokens = response.usage.output.totalTokenCount
-            }
-            #endif
-        }
-        var truncated: Any = NSNull()
-        if maxTokens > 0,
-           let hit = await isTruncated(
-               text: text, constrained: schema != nil, maxTokens: maxTokens, outputTokens: outputTokens
-           )
-        {
-            truncated = hit
-        }
-        return ["text": text, "usage": usage, "truncated": truncated, "error": NSNull()]
-    } catch {
-        return errorEnvelope(classify(error))
-    }
-}
-
 /// C callback receiving the cumulative text of each streamed snapshot.
 /// Returning nonzero asks the shim to stop generating.
 public typealias SkSnapshotCallback = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<UInt8>?, UInt) -> Int32
@@ -487,16 +437,17 @@ private struct CallbackContext: @unchecked Sendable {
 }
 
 /// Streamed respond: hands each snapshot to `onSnapshot`, stops generating
-/// when it returns nonzero (by leaving the stream loop, which ends
-/// generation promptly — measured on macOS 27), and returns the same
-/// envelope as `respondEnvelope` plus "cancelled".
+/// when it returns nonzero (by leaving the stream loop, which returns
+/// promptly on macOS 27; Foundation Models may still be winding down,
+/// #241), and returns the respond envelope (see `sk_fm_respond_stream`).
 ///
-/// Plain text's snapshots carry its cumulative text. With a schema
-/// (`schemaText` not empty) generation is guided as `respondEnvelope`'s is,
-/// and the callback gets no text, only the chance to stop: a partial JSON
-/// snapshot isn't prefix-stable, and serializing each one costs time for
-/// nothing. The envelope's text is then the final content's JSON, as
-/// `respondEnvelope` writes it.
+/// Plain text's snapshots carry its cumulative text when `snapshotText` is
+/// set; otherwise the callback gets no text, only the chance to stop, which
+/// saves a copy of the whole reply so far per snapshot. With a schema
+/// (`schemaText` not empty) generation is guided, and the callback never
+/// gets text: a partial JSON snapshot isn't prefix-stable. Either way the
+/// envelope's text comes from the last snapshot's content, whatever the
+/// callback was given: the reply, or the final content's JSON.
 ///
 /// A session whose stream was left early must never be used again: on
 /// macOS 27 the next respond on it traps the process. The Rust side drops
@@ -508,6 +459,7 @@ private func streamEnvelope(
     schemaText: String,
     options: GenerationOptions,
     maxTokens: Int,
+    snapshotText: Bool,
     onSnapshot: SkSnapshotCallback,
     context: CallbackContext
 ) async -> [String: Any] {
@@ -530,7 +482,7 @@ private func streamEnvelope(
         } else {
             drained = try await drain(
                 session.streamResponse(to: prompt, options: options),
-                text: { $0 }, final: { $0 },
+                text: { snapshotText ? $0 : nil }, final: { $0 },
                 onSnapshot: onSnapshot, context: context
             )
         }
@@ -626,77 +578,20 @@ public func sk_fm_session_free(_ session: UnsafeMutableRawPointer?) {
     #endif
 }
 
-/// Blocking respond. Returns 0 with a JSON envelope in `out`:
+/// Blocking streamed respond, guided by `schemaJson` (the form
+/// `dynamicSchema` reads) when it isn't empty. Calls `onSnapshot(ctx, text,
+/// len)` for each snapshot, with its cumulative text for plain text when
+/// `snapshotText` is nonzero and no text otherwise, from a Swift
+/// concurrency thread, one call at a time, all before this function
+/// returns; a nonzero return stops generation. Returns 0 with a JSON
+/// envelope in `out`:
 ///   {"text": str|null,
 ///    "usage": {"input","cached","output","reasoning"}|null,   (macOS 27)
 ///    "truncated": bool|null,
 ///    "error": {"kind","message","token_count"?,"context_size"?,
-///              "retry_after_secs"?}|null}
+///              "retry_after_secs"?}|null,
+///    "cancelled": bool}
 /// Returns 1 with `err` set only for failures of the shim itself.
-@_cdecl("sk_fm_respond")
-public func sk_fm_respond(
-    _ session: UnsafeMutableRawPointer?,
-    _ prompt: UnsafePointer<UInt8>?,
-    _ promptLen: UInt,
-    _ schemaJson: UnsafePointer<UInt8>?,
-    _ schemaLen: UInt,
-    _ temperature: Double,
-    _ sampling: Int32,
-    _ probabilityThreshold: Double,
-    _ seed: UInt64,
-    _ hasSeed: Int32,
-    _ maxTokens: Int64,
-    _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
-    _ outLen: UnsafeMutablePointer<UInt>?,
-    _ err: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
-) -> Int32 {
-    #if canImport(FoundationModels)
-    if #available(macOS 26.0, *) {
-        guard let session, let out, let outLen else {
-            setError(err, "null argument")
-            return 1
-        }
-        let box = Unmanaged<SessionBox>.fromOpaque(session).takeUnretainedValue()
-        let promptText = takeString(prompt, promptLen)
-        let schemaText = takeString(schemaJson, schemaLen)
-
-        let options = generationOptions(
-            temperature: temperature, sampling: sampling, probabilityThreshold: probabilityThreshold,
-            seed: seed, hasSeed: hasSeed, maxTokens: maxTokens
-        )
-
-        let semaphore = DispatchSemaphore(value: 0)
-        var envelope: [String: Any] = [:]
-        Task {
-            defer { semaphore.signal() }
-            envelope = await respondEnvelope(
-                session: box.session,
-                prompt: promptText,
-                schemaText: schemaText,
-                options: options,
-                maxTokens: Int(maxTokens)
-            )
-        }
-        semaphore.wait()
-
-        if writeJSON(envelope, out, outLen) {
-            return 0
-        }
-        setError(err, "could not encode the response envelope")
-        return 1
-    }
-    #endif
-    setError(err, "Foundation Models requires macOS 26 or later")
-    return 1
-}
-
-/// Blocking streamed respond, guided by `schemaJson` when it isn't empty
-/// (the form `sk_fm_respond` takes). Calls `onSnapshot(ctx, text, len)`
-/// for each snapshot, with its cumulative text for plain text and no text
-/// for guided output, from a Swift concurrency thread, one call at a time,
-/// all before this function returns; a nonzero return stops generation.
-/// Returns 0 with the respond envelope plus "cancelled": bool in `out`, or 1
-/// with `err` set for failures of the shim itself.
 @_cdecl("sk_fm_respond_stream")
 public func sk_fm_respond_stream(
     _ session: UnsafeMutableRawPointer?,
@@ -710,6 +605,7 @@ public func sk_fm_respond_stream(
     _ seed: UInt64,
     _ hasSeed: Int32,
     _ maxTokens: Int64,
+    _ snapshotText: Int32,
     _ onSnapshot: SkSnapshotCallback?,
     _ ctx: UnsafeMutableRawPointer?,
     _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
@@ -742,6 +638,7 @@ public func sk_fm_respond_stream(
                 schemaText: schemaText,
                 options: options,
                 maxTokens: Int(maxTokens),
+                snapshotText: snapshotText != 0,
                 onSnapshot: onSnapshot,
                 context: context
             )

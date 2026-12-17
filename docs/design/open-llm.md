@@ -418,10 +418,11 @@ other apps.
   daemon can't stop it. The decoder counts calls over five times its
   warm median as stalls; `/health` reports recent stalls, and the request
   timeout bounds the worst case. The one slow call the lane itself
-  causes is counted apart, as a reload: after an `apple-fm` request's
-  turn, Foundation Models' model has usually evicted the decoder's idle
-  programs, and the next request's first call runs them back (about
-  1.2 s on the 2B build, #198).
+  causes is counted apart, as a reload: after another model's turn on
+  the lane (an `apple-fm` request that generated), that model has usually
+  evicted the decoder's idle programs, and the next request's first call
+  runs them back (about 1.2 s on the 2B build; a first call over 2 s is
+  still a stall, #198).
 
 ### Loading, warm-up and where it doesn't run
 

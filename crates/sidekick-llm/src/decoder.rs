@@ -50,9 +50,10 @@ pub trait Decoder: Send {
 pub trait DecoderProbe: Send + Sync {
     fn status(&self) -> DecoderStatus;
 
-    /// Other work has had the Neural Engine since the decoder's last call
-    /// (Foundation Models' turn in the lane), so its next call may reload
-    /// its programs: if slow, it counts as a reload, not a stall.
+    /// Another model has had the Neural Engine since the decoder's last
+    /// call (another model's turn on the lane: Foundation Models'), so its
+    /// next call may reload its programs: if slow, within
+    /// `sidekick_coreml::RELOAD_MAX`, it counts as a reload, not a stall.
     fn expect_reload(&self) {}
 }
 
