@@ -4289,22 +4289,28 @@ timeout) was lost silently. Now:
   swap. The manifest and the copied text files are hashed. The
   hard-linked files are compared by size, and hashed only if they were
   modified after `fetch.toml`, which is written last: an edit in place
-  shows without a re-fetch reading gigabytes, and a copy of the
-  directory that reset modification times costs one hash of each file,
-  not a false refusal. An edit that keeps a file's size and
-  modification time isn't seen. A file edited, replaced or added
-  (Finder's `.DS_Store` aside) refuses the fetch, naming each one, unless
-  `--force` is given; a deleted file is no loss and doesn't. A record
-  from an earlier fetch, which doesn't list the manifest, is checked
-  against the manifests that fetch could have written: the ledger's
-  published manifest for the build it records, or the one this fetch
-  writes for the recorded buckets of the same commit and variant.
+  shows without a re-fetch reading gigabytes. The baseline is
+  `fetch.toml`'s own modification time, so an edit that keeps a linked
+  file's size isn't seen if `fetch.toml` was modified after it: touching
+  `fetch.toml`, or copying the directory without keeping modification
+  times (`cp -R` without `-p`), can hide one. A file edited, replaced or
+  added refuses the fetch, naming each one, unless `--force` is given;
+  a deleted file is no loss and doesn't. Finder's `.DS_Store` is
+  ignored; other leftovers (macOS's `._*` files, an editor's backups)
+  count as added, which errs on the side of keeping them. A record from
+  an earlier fetch, which doesn't list the manifest, is checked against
+  the manifests that fetch could have written: the ledger's published
+  manifest for the build it records, or the manifest at the recorded
+  commit and variant, read from that commit's snapshot in the Hugging
+  Face cache and rewritten for the recorded buckets (the rewrite is
+  unchanged since 0.16.0). With that snapshot gone and no ledger build,
+  the manifest counts as edited.
 - **A blob that no longer matches its hash and has another hard link**
-  is reported as an installed file edited in place, naming the installed
-  file when it is in the models directory, rather than as a corrupt
-  cache. An install made before this change linked every file, so its
-  edits are still in the cache: the message says to keep a copy, delete
-  the blob and fetch again with `--force`.
+  is reported as an installed file edited in place or corrupted, naming
+  the installed file when it is in the models directory, rather than as
+  a corrupt cache. An install made before this change linked every
+  file, so its edits are still in the cache: the message says to keep a
+  copy, delete the blob and fetch again with `--force`.
 
 ## D52 — Warm Core ML's compile cache before requests need it
 The first time a process loads a Core ML bucket on a compute path, Core ML

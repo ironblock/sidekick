@@ -322,7 +322,7 @@ fn run_with(
     let include = build.includes(&root, &chosen);
     // Before the build downloads: an install the user changed is refused.
     let legacy = install::read_record(&models_dir.join(&build.id))
-        .map(|record| legacy_manifests(&record, &all, &build, &original, &snapshot.commit, variant.as_deref()))
+        .map(|record| legacy_manifests(&record, &all, &snapshot.repo.root))
         .unwrap_or_default();
     install::check_target(models_dir, &build.id, args.force, &legacy)?;
 
@@ -440,25 +440,34 @@ fn choose_source(no_hf: bool) -> anyhow::Result<source::Source> {
 /// install whose record doesn't list its manifest (sidekickd 0.17.1 and
 /// earlier wrote none): the published manifest of the ledger build the
 /// record names, which a fetch of every bucket installs as is, and the
-/// manifest this fetch would write for the record's buckets, when the
-/// record is of the same commit and variant.
-fn legacy_manifests(
-    record: &install::Provenance,
-    ledger: &[verify::LedgerBuild],
-    build: &plan::Build,
-    original: &str,
-    commit: &str,
-    variant: Option<&str>,
-) -> Vec<String> {
+/// manifest of the record's own commit and variant, from the Hugging Face
+/// cache under `cache_root`, rewritten for the record's buckets. The
+/// rewrite ([`plan::Build::served_manifest`]) is the one sidekickd has
+/// made since 0.16.0, so it is the manifest the older fetch wrote. With
+/// that commit's snapshot gone from the cache and no ledger build, there
+/// is nothing to know the manifest by.
+fn legacy_manifests(record: &install::Provenance, ledger: &[verify::LedgerBuild], cache_root: &Path) -> Vec<String> {
     let mut known: Vec<String> = ledger
         .iter()
         .filter(|b| record.ledger_build.as_deref() == Some(b.id.as_str()))
-        .filter_map(|b| b.file(build.kind.file()))
+        .flat_map(|b| plan::Kind::ALL.into_iter().filter_map(|k| b.file(k.file())))
         .map(|f| f.sha256.clone())
         .collect();
-    if record.commit == commit && record.variant.as_deref() == variant {
+    // The record is a file in the models directory: its names are checked
+    // before they name a path in the cache.
+    let variant_ok = record.variant.as_deref().is_none_or(|v| hfcache::check_repo_path(v).is_ok() && !v.contains('/'));
+    if check_repo_id(&record.repo).is_err() || !hfcache::is_commit(&record.commit) || !variant_ok {
+        return known;
+    }
+    let repo = hfcache::RepoCache::new(cache_root, &record.repo);
+    let root = record.variant.as_deref().map(|v| format!("{v}/")).unwrap_or_default();
+    for kind in plan::Kind::ALL {
+        let Ok(text) = std::fs::read_to_string(repo.pointer(&record.commit, &format!("{root}{}", kind.file()))) else {
+            continue;
+        };
+        let Ok(build) = plan::Build::parse(kind, &text) else { continue };
         let buckets = if record.buckets.is_empty() { build.buckets.clone() } else { record.buckets.clone() };
-        known.extend(build.served_manifest(original, &buckets).ok().map(|m| verify::sha256_hex(m.as_bytes())));
+        known.extend(build.served_manifest(&text, &buckets).ok().map(|m| verify::sha256_hex(m.as_bytes())));
     }
     known
 }
@@ -499,11 +508,14 @@ fn changed_blob(blob: &Path, models_dir: &Path) -> String {
     }
     match install::installed_links(models_dir, blob).as_slice() {
         [] => format!(
-            "The cached file {blob_shown} has {} other hard link(s): a file linked to it was probably edited in place,              which edits the cache's file too; otherwise the cached file is corrupt. Delete it and fetch again",
+            "The cached file {blob_shown} has {} other hard link(s): a file linked to it was probably edited in place, \
+             which edits the cache's file too; otherwise the cached file is corrupt. Delete it and fetch again",
             links - 1
         ),
         installed => format!(
-            "The cached file {blob_shown} is the same file as {}, which `sidekickd fetch` installed as a hard link: that              file was edited in place, and the edit is the cache's too. Copy it elsewhere if you want to keep the edit,              delete the cached file, and fetch again with --force to replace the edited install",
+            "The cached file {blob_shown} is the same file as {}, which `sidekickd fetch` installed as a hard link: that \
+             file was edited in place, or corrupted, and the cache's file with it. Copy it elsewhere if you want to keep \
+             an edit, delete the cached file, and fetch again with --force to replace the install",
             installed.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(" and ")
         ),
     }
@@ -631,10 +643,21 @@ mod tests {
     }
 
     #[test]
-    fn an_older_records_manifest_is_known_by_the_ledger_or_by_rewriting_it() {
-        let text = "id = \"m\"\nbackend = \"coreml\"\nartifact = \"model_{seq}.mlmodelc\"\ntokenizer = \"tokenizer.json\"\n\
-                    dims = 4\nbuckets = [128, 256]\nmax_seq_len = 256\n";
-        let build = plan::Build::parse(plan::Kind::Embedder, text).unwrap();
+    fn an_older_records_manifest_is_known_by_the_ledger_or_by_its_snapshot() {
+        // The manifest at the record's commit, c0; the repository has since
+        // moved on (its manifest at c1 differs), which changes nothing here.
+        let at_c0 = "id = \"m\"\nbackend = \"coreml\"\nartifact = \"model_{seq}.mlmodelc\"\ntokenizer = \"tokenizer.json\"\n\
+                     dims = 4\nbuckets = [128, 256]\nmax_seq_len = 256\n";
+        let at_c1 = at_c0.replace("dims = 4", "dims = 8");
+        let (c0, c1, gone) = ("0".repeat(40), "1".repeat(40), "2".repeat(40));
+        let cache = std::env::temp_dir().join(format!("sk-fetch-legacy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let repo = hfcache::RepoCache::new(&cache, "o/m-coreml");
+        for (commit, text) in [(&c0, at_c0), (&c1, at_c1.as_str())] {
+            let pointer = repo.pointer(commit, "fp16/manifest.toml");
+            std::fs::create_dir_all(pointer.parent().unwrap()).unwrap();
+            std::fs::write(pointer, text).unwrap();
+        }
         let ledger: Vec<verify::LedgerBuild> = serde_json::from_str(
             r#"[{"id": "m/coreml/fp16/old", "model": "m", "backend": "coreml", "variant": "fp16", "files": [
                     {"sha256": "published", "size": 1, "paths": ["manifest.toml"]}]}]"#,
@@ -651,17 +674,29 @@ mod tests {
             accepted_terms_sha256: None,
             files: vec![],
         };
-        let known = |r: &install::Provenance| legacy_manifests(r, &ledger, &build, text, "c1", Some("fp16"));
+        let known = |r: &install::Provenance| legacy_manifests(r, &ledger, &cache);
+        let sha = |text: &str| verify::sha256_hex(text.as_bytes());
+        let build = plan::Build::parse(plan::Kind::Embedder, at_c0).unwrap();
+        let subset = build.served_manifest(at_c0, &[128]).unwrap();
+
         // The whole build, recorded in the ledger: its published manifest,
-        // and (of the same commit) the manifest as is.
-        assert_eq!(known(&record("c0", vec![128, 256], Some("m/coreml/fp16/old"))), ["published"]);
-        assert_eq!(known(&record("c1", vec![128, 256], None)), [verify::sha256_hex(text.as_bytes())]);
-        // A subset of the same commit: the manifest rewritten for its buckets.
-        let subset = build.served_manifest(text, &[128]).unwrap();
-        assert_eq!(known(&record("c1", vec![128], None)), [verify::sha256_hex(subset.as_bytes())]);
-        // A subset of another commit, or another variant: nothing to know it by.
-        assert!(known(&record("c0", vec![128], None)).is_empty());
-        assert!(legacy_manifests(&record("c1", vec![128], None), &ledger, &build, text, "c1", Some("int8")).is_empty());
+        // and the one at its commit as is.
+        assert_eq!(known(&record(&c0, vec![128, 256], Some("m/coreml/fp16/old"))), ["published".to_string(), sha(at_c0)]);
+        // A build the ledger doesn't record (--repo), after the commit moved:
+        // the manifest at its own commit.
+        assert_eq!(known(&record(&c0, vec![128, 256], None)), [sha(at_c0)]);
+        // A subset (--buckets), after the commit moved: that manifest,
+        // rewritten for its buckets.
+        assert_eq!(known(&record(&c0, vec![128], None)), [sha(&subset)]);
+        // The commit's snapshot gone from the cache: only the ledger's, if any.
+        assert_eq!(known(&record(&gone, vec![128, 256], Some("m/coreml/fp16/old"))), ["published"]);
+        assert!(known(&record(&gone, vec![128], None)).is_empty());
+        // Another variant, or a record whose names don't name a path in the cache.
+        assert!(known(&install::Provenance { variant: Some("int8".into()), ..record(&c0, vec![128], None) }).is_empty());
+        assert!(known(&install::Provenance { variant: Some("..".into()), ..record(&c0, vec![128], None) }).is_empty());
+        assert!(known(&record("../../snapshots/x", vec![128], None)).is_empty());
+        assert!(known(&install::Provenance { repo: "o/../x".into(), ..record(&c0, vec![128], None) }).is_empty());
+        std::fs::remove_dir_all(&cache).unwrap();
     }
 
     fn args(model: &str, ledger: PathBuf) -> FetchArgs {
@@ -926,12 +961,70 @@ mod tests {
         let err = run_with(&a, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
         assert!(err.contains("model_128.mlmodelc/weights/weight.bin (edited)"), "{err}");
         let err = run_with(&forced, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
-        assert!(err.contains("is the same file as") && err.contains(&weights.display().to_string()), "{err}");
-        assert!(err.contains("edited in place") && !err.contains("corrupt"), "{err}");
-        // With no install linked to it, a changed blob is corrupt.
-        std::fs::remove_dir_all(&installed).unwrap();
+        let expected = format!(
+            " is the same file as {}, which `sidekickd fetch` installed as a hard link: that file was edited in place, \
+             or corrupted, and the cache's file with it. Copy it elsewhere if you want to keep an edit, delete the cached \
+             file, and fetch again with --force to replace the install",
+            weights.display()
+        );
+        assert!(err.ends_with(&expected) && !err.contains("  "), "{err}");
+        // Linked from outside the models directory, it is named by its links.
+        let moved = dir.join("moved");
+        std::fs::rename(&installed, &moved).unwrap();
         let err = run_with(&a, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
-        assert!(err.contains("is corrupt: delete it and fetch again"), "{err}");
+        let expected = " has 1 other hard link(s): a file linked to it was probably edited in place, which edits the \
+                        cache's file too; otherwise the cached file is corrupt. Delete it and fetch again";
+        assert!(err.ends_with(expected) && !err.contains("  "), "{err}");
+        // With nothing linked to it, a changed blob is corrupt.
+        std::fs::remove_dir_all(&moved).unwrap();
+        let err = run_with(&a, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
+        assert!(err.ends_with(" is corrupt: delete it and fetch again") && !err.contains("  "), "{err}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_older_subset_install_is_known_by_its_snapshot_until_the_cache_loses_it() {
+        let (dir, models, ledger) = scratch("legacy-subset");
+        let cache = dir.join("hub");
+        let manifest = "id = \"m\"\nbackend = \"coreml\"\nartifact = \"model_{seq}.mlmodelc\"\ntokenizer = \"tokenizer.json\"\n\
+                        dims = 4\nbuckets = [128, 256]\nmax_seq_len = 256\n";
+        let files = [
+            ("fp16/manifest.toml", manifest),
+            ("fp16/tokenizer.json", "{}"),
+            ("fp16/model_128.mlmodelc/weights/weight.bin", "weights 128"),
+            ("fp16/model_256.mlmodelc/weights/weight.bin", "weights 256"),
+        ];
+        cache_repo(&cache, "o/m-coreml", &files);
+        let offline = || Ok(source::Source::Native { hub: hub::Hub::from_env(), cache: cache.clone(), offline: true });
+        let a = FetchArgs { repo: Some("o/m-coreml".into()), buckets: vec![128], ..args("m", ledger) };
+        let installed = models.join("m");
+        let repo = hfcache::RepoCache::new(&cache, "o/m-coreml");
+        let (fetched, older) = ("a".repeat(40), "b".repeat(40));
+
+        // As sidekickd 0.17.1 would have left it: fetched from an older
+        // commit, whose snapshot the cache still holds, and with a record
+        // that doesn't list the manifest it rewrote for the bucket.
+        let as_017 = || {
+            run_with(&a, &models, &ScanOptions::default(), offline).unwrap();
+            let mut record = install::read_record(&installed).unwrap();
+            record.files.retain(|f| f.path != "manifest.toml");
+            record.commit = older.clone();
+            std::fs::write(installed.join(install::PROVENANCE), toml::to_string(&record).unwrap()).unwrap();
+        };
+        let pointer = repo.pointer(&older, "fp16/manifest.toml");
+        std::fs::create_dir_all(pointer.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(std::fs::read_link(repo.pointer(&fetched, "fp16/manifest.toml")).unwrap(), &pointer).unwrap();
+        as_017();
+        assert!(std::fs::read_to_string(installed.join("manifest.toml")).unwrap().contains("buckets = [128]"));
+        run_with(&a, &models, &ScanOptions::default(), offline).unwrap();
+
+        // The older commit's snapshot gone: nothing to know the manifest
+        // by, so it is refused until --force.
+        as_017();
+        std::fs::remove_dir_all(repo.snapshot(&older)).unwrap();
+        let err = run_with(&a, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
+        assert!(err.contains("manifest.toml (edited, or not the manifest fetch wrote") && err.contains("--force"), "{err}");
+        run_with(&FetchArgs { force: true, ..a.clone() }, &models, &ScanOptions::default(), offline).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
