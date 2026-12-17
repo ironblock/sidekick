@@ -435,8 +435,9 @@ enforce use, and a copy made after download isn't gated.
   none of the buckets fetched may be missing a file. A mismatch installs
   nothing. `ledger.py verify <cache snapshot>/<variant> --partial` makes
   the same check from Python on the cached files. Run on the installed
-  directory, it reports fetch's `fetch.toml`, and for a subset of buckets
-  the rewritten manifest, as differences.
+  directory, it leaves fetch's `fetch.toml` out, as it does whenever it
+  hashes a build; for a subset of buckets it reports the rewritten
+  manifest as a difference.
 - **The model directory is hard links to the cached blobs,** every path of
   it, with the manifest rewritten for exactly the buckets fetched and a
   `fetch.toml` recording the repository, commit and every file's sha256.

@@ -163,6 +163,21 @@ class LedgerTest(unittest.TestCase):
             run("--ledger", str(self.ledger), "verify", str(self.build))
         self.assertIn("compiled program: sha256 differs: model_128.mlmodelc/model.mil", str(e.exception))
 
+    def test_a_fetched_install_verifies_without_its_fetch_record(self):
+        self.add()
+        (self.build / "fetch.toml").write_text('repository = "sidekickd/example"\n')
+        self.assertIn("matches", run("--ledger", str(self.ledger), "verify", str(self.build)))
+        self.add()  # adding the install records nothing new
+        self.assertEqual(len(json.loads(self.ledger.read_text())["builds"]), 1)
+        self.assertNotIn("fetch.toml", [p for e in self.entry()["files"] for p in e["paths"]])
+
+    def test_a_fetch_record_inside_a_build_is_part_of_it(self):
+        self.add()
+        (self.build / "model_128.mlmodelc" / "fetch.toml").write_text("part of the build\n")
+        with self.assertRaises(SystemExit) as e:
+            run("--ledger", str(self.ledger), "verify", str(self.build))
+        self.assertIn("model_128.mlmodelc/fetch.toml", str(e.exception))
+
     def test_verify_names_a_split_shared_file(self):
         self.add()
         w = self.build / "model_256.mlmodelc" / "weights" / "weight.bin"
