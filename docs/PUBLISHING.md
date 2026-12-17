@@ -437,15 +437,17 @@ enforce use, and a copy made after download isn't gated.
   the same check from Python on the cached files. Run on the installed
   directory, it reports fetch's `fetch.toml`, and for a subset of buckets
   the rewritten manifest, as differences.
-- **The model directory is hard links to the cached blobs,** every path of
-  it, with the manifest rewritten for exactly the buckets fetched and a
-  `fetch.toml` recording the repository, commit and every file's sha256.
-  Not symlinks into the snapshot: a program whose files link out of its
-  directory can run off the ANE without an error
+- **The model directory is hard links to the cached blobs,** but for the
+  text files outside the programs a user may edit, which are copies, with
+  the manifest rewritten for exactly the buckets fetched and a
+  `fetch.toml` recording the repository, commit and every file's sha256,
+  the manifest's included. Not symlinks into the snapshot: a program
+  whose files link out of its directory can run off the ANE without an
+  error
   ([design/coreml-cache.md](design/coreml-cache.md#symlinks-and-the-fallback-loader)),
   and the registry refuses an ANE-served program with a symlinked file.
-  Where the filesystem refuses a link (the cache on another volume),
-  fetch copies.
+  Which files are copies, and how a re-fetch treats an edited install, is
+  in [RUNNING.md](RUNNING.md#fetching-a-published-build).
 - **The tier:** a repository with TERMS.md (tier 2b) needs `--accept-terms
   <model>` first; tier 3 is never published, so there's nothing to fetch.
 - **Then it compiles:** for a Core ML build the daemon will serve, fetch

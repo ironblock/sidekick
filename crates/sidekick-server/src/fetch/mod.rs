@@ -12,7 +12,10 @@
 //! 3. Every file is checked against the Hub's metadata and against
 //!    sidekick's checksum ledger, built into sidekickd (`verify`).
 //! 4. The model directory is a real directory of hard links to the cached
-//!    files, with the manifest for exactly the buckets fetched (`install`).
+//!    files, but for the small text files a user may edit, which are
+//!    copies, with the manifest for exactly the buckets fetched
+//!    (`install`). A re-fetch replaces it only while nothing in it changed
+//!    since, or with `--force`.
 //!
 //! The repositories are docs/PUBLISHING.md's: `sidekickd/<model id>-coreml`
 //! and `-onnx`, one directory per variant holding the install tree as is.
@@ -67,7 +70,8 @@ pub struct FetchArgs {
     /// into sidekickd
     #[arg(long, value_name = "FILE")]
     pub ledger: Option<PathBuf>,
-    /// Replace a model directory that `sidekickd fetch` didn't install
+    /// Replace a model directory that `sidekickd fetch` didn't install, or
+    /// one whose files were edited or added to since it did
     #[arg(long)]
     pub force: bool,
     /// Don't load a Core ML build's buckets once installed. By default fetch
@@ -282,7 +286,7 @@ fn run_with(
         _ => bail!("{repo_id}@{revision} has more than one manifest in `{root}`; fetch can't tell which to serve"),
     };
     let kind = plan::Kind::of(&manifest_file.path).expect("only manifests were fetched");
-    check_file(manifest_file, &mut verified)?;
+    check_file(manifest_file, &mut verified, models_dir)?;
     let original = std::fs::read_to_string(&manifest_file.blob).context("reading the manifest")?;
     let build = plan::Build::parse(kind, &original)?;
     // A build the ledger doesn't record (`--repo`) is known by its manifest,
@@ -295,7 +299,7 @@ fn run_with(
     let accepted_terms = match found.iter().find(|f| f.path == TERMS) {
         None => None,
         Some(terms) => {
-            let digest = check_file(terms, &mut verified)?;
+            let digest = check_file(terms, &mut verified, models_dir)?;
             if args.accept_terms.as_deref() != Some(args.model.as_str()) {
                 let text = std::fs::read_to_string(&terms.blob).context("reading TERMS.md")?;
                 eprintln!("\n{}\n", text.trim_end());
@@ -316,7 +320,11 @@ fn run_with(
     );
     let chosen = build.choose(&args.buckets)?;
     let include = build.includes(&root, &chosen);
-    install::check_target(models_dir, &build.id, args.force)?;
+    // Before the build downloads: an install the user changed is refused.
+    let legacy = install::read_record(&models_dir.join(&build.id))
+        .map(|record| legacy_manifests(&record, &all, &build, &original, &snapshot.commit, variant.as_deref()))
+        .unwrap_or_default();
+    install::check_target(models_dir, &build.id, args.force, &legacy)?;
 
     // The rest of the build.
     let snapshot = source
@@ -325,7 +333,7 @@ fn run_with(
     let files = snapshot.files(&include, &[])?;
     let mut placed = Vec::new();
     for f in &files {
-        let digest = check_file(f, &mut verified)?;
+        let digest = check_file(f, &mut verified, models_dir)?;
         let path = f.path.strip_prefix(&root).unwrap_or(&f.path).to_string();
         placed.push(install::Placed { path, source: f.blob.clone(), sha256: digest.sha256, size: digest.size });
     }
@@ -340,7 +348,7 @@ fn run_with(
     // The served manifest is written fresh; the published one stays in the cache.
     placed.retain(|p| p.path != kind.file());
 
-    let provenance = install::Provenance {
+    let mut provenance = install::Provenance {
         repo: repo_id.clone(),
         revision: revision.clone(),
         commit: snapshot.commit.clone(),
@@ -349,9 +357,10 @@ fn run_with(
         downloaded_by: source.name().into(),
         ledger_build: ledger_build.clone(),
         accepted_terms_sha256: accepted_terms,
-        files: placed.iter().map(|p| install::ProvenanceFile { path: p.path.clone(), sha256: p.sha256.clone(), size: p.size }).collect(),
+        files: Vec::new(),
     };
-    let done = install::install(models_dir, &build.id, &placed, (kind.file(), &served_manifest), &provenance, args.force)?;
+    let done =
+        install::install(models_dir, &build.id, &placed, (kind.file(), &served_manifest), &mut provenance, args.force, &legacy)?;
 
     println!(
         "installed {} ({} build{}) at {}",
@@ -361,12 +370,16 @@ fn run_with(
         done.dir.display()
     );
     println!(
-        "  from {repo_id}@{} ({} files, {} hard-linked to {}{})",
+        "  from {repo_id}@{} ({} files, {} hard-linked to {}{}{})",
         &snapshot.commit[..12],
         placed.len(),
         source::human_bytes(done.linked_bytes),
         snapshot.repo.dir.display(),
-        if done.copied_bytes > 0 { format!(", {} copied", source::human_bytes(done.copied_bytes)) } else { String::new() }
+        if done.copied_bytes > 0 { format!(", {} copied", source::human_bytes(done.copied_bytes)) } else { String::new() },
+        match done.text_copies {
+            (0, _) => String::new(),
+            (n, bytes) => format!(", {n} text file{} copied ({})", if n == 1 { "" } else { "s" }, source::human_bytes(bytes)),
+        }
     );
     match &ledger_build {
         Some(id) => println!("  verified against sidekick's checksum ledger: build {id}"),
@@ -423,9 +436,40 @@ fn choose_source(no_hf: bool) -> anyhow::Result<source::Source> {
     Ok(source::Source::Native { hub: hub::Hub::from_env(), cache, offline: hfcache::offline() })
 }
 
+/// The sha256s of the manifests an older fetch could have written into an
+/// install whose record doesn't list its manifest (sidekickd 0.17.1 and
+/// earlier wrote none): the published manifest of the ledger build the
+/// record names, which a fetch of every bucket installs as is, and the
+/// manifest this fetch would write for the record's buckets, when the
+/// record is of the same commit and variant.
+fn legacy_manifests(
+    record: &install::Provenance,
+    ledger: &[verify::LedgerBuild],
+    build: &plan::Build,
+    original: &str,
+    commit: &str,
+    variant: Option<&str>,
+) -> Vec<String> {
+    let mut known: Vec<String> = ledger
+        .iter()
+        .filter(|b| record.ledger_build.as_deref() == Some(b.id.as_str()))
+        .filter_map(|b| b.file(build.kind.file()))
+        .map(|f| f.sha256.clone())
+        .collect();
+    if record.commit == commit && record.variant.as_deref() == variant {
+        let buckets = if record.buckets.is_empty() { build.buckets.clone() } else { record.buckets.clone() };
+        known.extend(build.served_manifest(original, &buckets).ok().map(|m| verify::sha256_hex(m.as_bytes())));
+    }
+    known
+}
+
 /// Verify one file against the Hub's etag for it, hashing each blob once
 /// (a weights file shared by several buckets is one blob, D49).
-fn check_file(f: &source::SnapFile, verified: &mut HashMap<PathBuf, verify::FileDigest>) -> anyhow::Result<verify::FileDigest> {
+fn check_file(
+    f: &source::SnapFile,
+    verified: &mut HashMap<PathBuf, verify::FileDigest>,
+    models_dir: &Path,
+) -> anyhow::Result<verify::FileDigest> {
     let Some(etag) = &f.etag else {
         bail!("`{}`: the cache records no Hub hash for it, so it can't be verified; fetch again with network access", f.path)
     };
@@ -438,9 +482,31 @@ fn check_file(f: &source::SnapFile, verified: &mut HashMap<PathBuf, verify::File
             d
         }
     };
-    verify::check_etag(&f.path, etag, &digest)
-        .map_err(|e| anyhow::anyhow!("{e}. The cached file {} is corrupt: delete it and fetch again", f.blob.display()))?;
+    verify::check_etag(&f.path, etag, &digest).map_err(|e| anyhow::anyhow!("{e}. {}", changed_blob(&f.blob, models_dir)))?;
     Ok(digest)
+}
+
+/// Why a cached blob no longer matches its hash, and what to do. A blob
+/// with another hard link to it is most likely an installed file edited
+/// in place (an install by sidekickd 0.17.1 or earlier linked every
+/// file): the edit is the cache's too. Otherwise the blob is corrupt.
+fn changed_blob(blob: &Path, models_dir: &Path) -> String {
+    use std::os::unix::fs::MetadataExt;
+    let blob_shown = blob.display();
+    let links = std::fs::metadata(blob).map(|m| m.nlink()).unwrap_or(1);
+    if links <= 1 {
+        return format!("The cached file {blob_shown} is corrupt: delete it and fetch again");
+    }
+    match install::installed_links(models_dir, blob).as_slice() {
+        [] => format!(
+            "The cached file {blob_shown} has {} other hard link(s): a file linked to it was probably edited in place,              which edits the cache's file too; otherwise the cached file is corrupt. Delete it and fetch again",
+            links - 1
+        ),
+        installed => format!(
+            "The cached file {blob_shown} is the same file as {}, which `sidekickd fetch` installed as a hard link: that              file was edited in place, and the edit is the cache's too. Copy it elsewhere if you want to keep the edit,              delete the cached file, and fetch again with --force to replace the edited install",
+            installed.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(" and ")
+        ),
+    }
 }
 
 /// The ledger build the installed files are, by the ledger's builds of
@@ -562,6 +628,40 @@ mod tests {
         assert!(match_ledger(one, Some("fp16"), &extra, &include, "fp16/").unwrap_err().to_string().contains("doesn't record `extra.bin`"));
         let err = match_ledger(one, Some("fp16"), &good[1..], &include, "fp16/").unwrap_err().to_string();
         assert!(err.contains("lacks files it records") && err.contains("model_128.mlmodelc/weights/weight.bin"), "{err}");
+    }
+
+    #[test]
+    fn an_older_records_manifest_is_known_by_the_ledger_or_by_rewriting_it() {
+        let text = "id = \"m\"\nbackend = \"coreml\"\nartifact = \"model_{seq}.mlmodelc\"\ntokenizer = \"tokenizer.json\"\n\
+                    dims = 4\nbuckets = [128, 256]\nmax_seq_len = 256\n";
+        let build = plan::Build::parse(plan::Kind::Embedder, text).unwrap();
+        let ledger: Vec<verify::LedgerBuild> = serde_json::from_str(
+            r#"[{"id": "m/coreml/fp16/old", "model": "m", "backend": "coreml", "variant": "fp16", "files": [
+                    {"sha256": "published", "size": 1, "paths": ["manifest.toml"]}]}]"#,
+        )
+        .unwrap();
+        let record = |commit: &str, buckets: Vec<usize>, ledger_build: Option<&str>| install::Provenance {
+            repo: "o/m-coreml".into(),
+            revision: "main".into(),
+            commit: commit.into(),
+            variant: Some("fp16".into()),
+            buckets,
+            downloaded_by: "hf".into(),
+            ledger_build: ledger_build.map(str::to_string),
+            accepted_terms_sha256: None,
+            files: vec![],
+        };
+        let known = |r: &install::Provenance| legacy_manifests(r, &ledger, &build, text, "c1", Some("fp16"));
+        // The whole build, recorded in the ledger: its published manifest,
+        // and (of the same commit) the manifest as is.
+        assert_eq!(known(&record("c0", vec![128, 256], Some("m/coreml/fp16/old"))), ["published"]);
+        assert_eq!(known(&record("c1", vec![128, 256], None)), [verify::sha256_hex(text.as_bytes())]);
+        // A subset of the same commit: the manifest rewritten for its buckets.
+        let subset = build.served_manifest(text, &[128]).unwrap();
+        assert_eq!(known(&record("c1", vec![128], None)), [verify::sha256_hex(subset.as_bytes())]);
+        // A subset of another commit, or another variant: nothing to know it by.
+        assert!(known(&record("c0", vec![128], None)).is_empty());
+        assert!(legacy_manifests(&record("c1", vec![128], None), &ledger, &build, text, "c1", Some("int8")).is_empty());
     }
 
     fn args(model: &str, ledger: PathBuf) -> FetchArgs {
@@ -776,6 +876,62 @@ mod tests {
         // The built-in ledger's published chat model is one, on every backend.
         let built_in = verify::model_builds(&verify::LedgerSource::BuiltIn, "minicpm5-2b").unwrap();
         assert!(built_in.iter().all(verify::LedgerBuild::is_chat));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_refetch_keeps_an_edited_install_and_says_what_an_edited_blob_is() {
+        use std::os::unix::fs::MetadataExt;
+        let (dir, models, ledger) = scratch("edited");
+        let cache = dir.join("hub");
+        let manifest = "id = \"m\"\nbackend = \"coreml\"\nartifact = \"model_{seq}.mlmodelc\"\ntokenizer = \"tokenizer.json\"\n\
+                        dims = 4\nbuckets = [128]\nmax_seq_len = 128\n";
+        let files = [
+            ("fp16/manifest.toml", manifest),
+            ("fp16/tokenizer.json", "{}"),
+            ("fp16/model_128.mlmodelc/metadata.json", "[]"),
+            ("fp16/model_128.mlmodelc/weights/weight.bin", "weights"),
+        ];
+        cache_repo(&cache, "o/m-coreml", &files);
+        let offline = || Ok(source::Source::Native { hub: hub::Hub::from_env(), cache: cache.clone(), offline: true });
+        let a = FetchArgs { repo: Some("o/m-coreml".into()), ..args("m", ledger) };
+        let forced = FetchArgs { force: true, ..a.clone() };
+        let blob = |path: &str| std::fs::canonicalize(hfcache::RepoCache::new(&cache, "o/m-coreml").pointer(&"a".repeat(40), path)).unwrap();
+        let ino = |p: &Path| p.metadata().unwrap().ino();
+        let installed = models.join("m");
+
+        run_with(&a, &models, &ScanOptions::default(), offline).unwrap();
+        assert_ne!(ino(&installed.join("tokenizer.json")), ino(&blob("fp16/tokenizer.json")), "the tokenizer is a copy");
+        let weights = installed.join("model_128.mlmodelc/weights/weight.bin");
+        assert_eq!(ino(&weights), ino(&blob("fp16/model_128.mlmodelc/weights/weight.bin")), "the weights are the cache's");
+        let record = install::read_record(&installed).unwrap();
+        let recorded = record.files.iter().find(|f| f.path == "manifest.toml").expect("the manifest is recorded");
+        assert_eq!(recorded.sha256, verify::sha256_hex(manifest.as_bytes()));
+        // Fetched again unchanged, it is replaced.
+        run_with(&a, &models, &ScanOptions::default(), offline).unwrap();
+
+        // An edited copy is refused, and kept, until --force; the cache never saw the edit.
+        std::fs::write(installed.join("tokenizer.json"), "{\"edited\": 1}").unwrap();
+        let err = run_with(&a, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
+        assert!(err.contains("tokenizer.json (edited)") && err.contains("--force"), "{err}");
+        assert_eq!(std::fs::read_to_string(installed.join("tokenizer.json")).unwrap(), "{\"edited\": 1}");
+        run_with(&forced, &models, &ScanOptions::default(), offline).unwrap();
+        assert_eq!(std::fs::read_to_string(installed.join("tokenizer.json")).unwrap(), "{}");
+
+        // A hard-linked file edited in place edits its blob: the refusal
+        // names the file, and with --force the blob's check says what
+        // happened rather than calling the cache corrupt.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&weights, "WEIGHTS").unwrap();
+        let err = run_with(&a, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
+        assert!(err.contains("model_128.mlmodelc/weights/weight.bin (edited)"), "{err}");
+        let err = run_with(&forced, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
+        assert!(err.contains("is the same file as") && err.contains(&weights.display().to_string()), "{err}");
+        assert!(err.contains("edited in place") && !err.contains("corrupt"), "{err}");
+        // With no install linked to it, a changed blob is corrupt.
+        std::fs::remove_dir_all(&installed).unwrap();
+        let err = run_with(&a, &models, &ScanOptions::default(), offline).unwrap_err().to_string();
+        assert!(err.contains("is corrupt: delete it and fetch again"), "{err}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

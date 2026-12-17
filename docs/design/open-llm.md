@@ -842,7 +842,7 @@ can read logits; the gate checks what a client sees.
 - **What ships:** the chunks' compiled programs (D50), the embedding and
   RoPE files, tokenizer.json, the template, `chat.toml`, in
   `sidekickd/minicpm5-2b-coreml`, recorded in the ledger and installed by
-  `sidekickd fetch` as hard links (D51).
+  `sidekickd fetch` (D51).
 - **The grade on the card.** The build is published at its D54 grade
   (KL divergence and top-1 per text family, with the task check), which
   replaced this note's percentile-cosine anchor; the card states each

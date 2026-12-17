@@ -4262,6 +4262,50 @@ the same cache downloads nothing. A changed ledger hash, a corrupted blob,
 an unknown bucket, a wrong backend and a directory fetch didn't install
 are each refused before anything is installed.
 
+**Amendment (December 2026): editable files are copies, and a re-fetch
+keeps an edited install.** Two problems with "every path a hard link":
+a hard link is the cache's blob, so editing an installed file in place
+(a chat template, most likely) edited the Hugging Face cache too, and
+the next fetch called that blob corrupt; and a re-fetch replaced its own
+install without looking, so an edited `chat.toml` (a sampling default, a
+timeout) was lost silently. Now:
+- **Text files outside the programs are copies:** every `.json`,
+  `.toml`, `.jinja` and `.txt` file not inside a `.mlmodelc` (the
+  tokenizer, a chat template, a small ONNX side file). The manifest was
+  already written fresh. The rule is by name, not size, because the
+  files a user edits are text and the weights never are; a size limit
+  would copy a small ONNX graph or a RoPE table and still need an
+  exception for the programs. The largest text file sidekick publishes
+  is a 33 MB tokenizer, and on APFS the copy is a clone. Everything
+  inside a program, its `metadata.json` included, stays a hard link:
+  Core ML's cache knows a program by its files' inodes
+  (docs/design/coreml-cache.md, "The cache key"), and the symlink concern
+  above is about those files, which don't change.
+- **`fetch.toml` records the manifest as written,** its sha256 and size
+  beside every other file's, so a manifest fetch rewrote for a subset of
+  buckets is recorded as what is on disk.
+- **Before replacing its own install,** fetch compares it with
+  `fetch.toml`, before the build downloads and again just before the
+  swap. The manifest and the copied text files are hashed. The
+  hard-linked files are compared by size, and hashed only if they were
+  modified after `fetch.toml`, which is written last: an edit in place
+  shows without a re-fetch reading gigabytes, and a copy of the
+  directory that reset modification times costs one hash of each file,
+  not a false refusal. An edit that keeps a file's size and
+  modification time isn't seen. A file edited, replaced or added
+  (Finder's `.DS_Store` aside) refuses the fetch, naming each one, unless
+  `--force` is given; a deleted file is no loss and doesn't. A record
+  from an earlier fetch, which doesn't list the manifest, is checked
+  against the manifests that fetch could have written: the ledger's
+  published manifest for the build it records, or the one this fetch
+  writes for the recorded buckets of the same commit and variant.
+- **A blob that no longer matches its hash and has another hard link**
+  is reported as an installed file edited in place, naming the installed
+  file when it is in the models directory, rather than as a corrupt
+  cache. An install made before this change linked every file, so its
+  edits are still in the cache: the message says to keep a copy, delete
+  the blob and fetch again with `--force`.
+
 ## D52 — Warm Core ML's compile cache before requests need it
 The first time a process loads a Core ML bucket on a compute path, Core ML
 specializes it for the device. On the ANE that is a full compile: seconds
