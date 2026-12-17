@@ -1,5 +1,5 @@
 use crate::cache::{conversation_key, ConversationCache};
-use crate::engine::{EngineUsage, RespondOptions, SessionEngine};
+use crate::engine::{EngineResponse, EngineUsage, RespondOptions, SessionEngine};
 use sidekick_core::shaping::{shape, Diverged, StreamShaper};
 use sidekick_core::{
     Availability, ChatBackend, ChatMessage, ChatRequest, ChatResponse, DeltaSink, Error,
@@ -154,10 +154,31 @@ impl<E: SessionEngine> SessionChatBackend<E> {
         cache.lock().unwrap().insert(key, turn.session);
     }
 
+    /// One generation on `turn`, collected whole. It runs as a stream that
+    /// only this reads, so that `cancel` (a timeout, or a client that left)
+    /// stops it at its next snapshot: a blocking `respond` can't be stopped,
+    /// and would keep Foundation Models generating, and the Neural Engine
+    /// busy, until its reply was complete (#197). A stopped generation is
+    /// an error, and leaves the session unusable.
+    fn respond_collected(
+        engine: &E,
+        turn: &mut Turn<E::Session>,
+        opts: &RespondOptions,
+        cancel: &AtomicBool,
+    ) -> Result<EngineResponse> {
+        let mut on_snapshot = |_: &str| !cancel.load(Ordering::Relaxed);
+        let streamed = engine.respond_stream(&mut turn.session, &turn.prompt, opts, &mut on_snapshot)?;
+        if streamed.cancelled {
+            return Err(stopped_early());
+        }
+        Ok(streamed.response)
+    }
+
     fn run_sync(
         engine: &E,
         cache: &Mutex<ConversationCache<E::Session>>,
         req: ChatRequest,
+        cancel: &AtomicBool,
     ) -> Result<ChatResponse> {
         let mut turn = Self::begin(engine, cache, &req.messages)?;
         let constrained = req.schema.is_some();
@@ -173,13 +194,13 @@ impl<E: SessionEngine> SessionChatBackend<E> {
         // a bad state, so an errored session is always dropped (it was taken
         // out of the cache and is never re-filed). Transient failures get one
         // retry on a fresh session, which needs the full replay prompt since
-        // it has no history.
-        let response = match engine.respond(&mut turn.session, &turn.prompt, &opts) {
+        // it has no history, unless the request has been given up on.
+        let response = match Self::respond_collected(engine, &mut turn, &opts, cancel) {
             Ok(response) => response,
-            Err(e) if is_recoverable(&e) => {
+            Err(e) if is_recoverable(&e) && !cancel.load(Ordering::Relaxed) => {
                 turn.session = engine.create(&turn.instructions)?;
                 turn.prompt = Self::replay_prompt(&turn.history);
-                engine.respond(&mut turn.session, &turn.prompt, &opts)?
+                Self::respond_collected(engine, &mut turn, &opts, cancel)?
             }
             Err(e) => return Err(e),
         };
@@ -280,7 +301,7 @@ impl<E: SessionEngine> SessionChatBackend<E> {
                 sent_chars = shaper.emitted().len(),
                 "stopped generation early: the client went away or the request timed out"
             );
-            return Err(Error::Other("generation stopped before completion".into()));
+            return Err(stopped_early());
         }
         if !halted && !streamed.cancelled {
             match shaper.finish(&streamed.response.text) {
@@ -317,31 +338,57 @@ impl<E: SessionEngine> SessionChatBackend<E> {
             .unwrap_or_else(|| tokio::time::Instant::now() + self.request_timeout)
     }
 
-    /// Run a streamed turn on a blocking thread, bounded by the request
-    /// timeout. On timeout the generation is told to stop at its next
-    /// snapshot (it can't be interrupted before the first one). The request
-    /// (and its `hold`) goes with the blocking thread, so it lives until the
-    /// generation has really stopped.
-    async fn stream(&self, req: ChatRequest, sink: DeltaSink) -> Result<ChatResponse> {
+    /// Run a turn on a blocking thread, bounded by the request timeout.
+    /// `work` generates as a stream that checks the cancel flag at every
+    /// snapshot; the flag is set at the timeout, and when this future is
+    /// dropped (its client left, or a caller's own timeout gave up on it).
+    /// The generation then stops at its next snapshot: it can't be
+    /// interrupted before the first one. The request (and its `hold`) goes
+    /// with the blocking thread, so it lives until the generation has
+    /// really stopped.
+    async fn bounded<F>(&self, req: ChatRequest, work: F) -> Result<ChatResponse>
+    where
+        F: FnOnce(&E, &Mutex<ConversationCache<E::Session>>, ChatRequest, &AtomicBool) -> Result<ChatResponse>
+            + Send
+            + 'static,
+    {
         let deadline = self.deadline(&req);
         let engine = self.engine.clone();
         let cache = self.cache.clone();
-        let cancel = Arc::new(AtomicBool::new(false));
-        let flag = cancel.clone();
-        let task = tokio::task::spawn_blocking(move || {
-            let mut sink = sink;
-            Self::run_stream_sync(&engine, &cache, req, &mut *sink, &flag)
-        });
+        let cancel = CancelOnDrop(Arc::new(AtomicBool::new(false)));
+        let flag = cancel.0.clone();
+        let task = tokio::task::spawn_blocking(move || work(&engine, &cache, req, &flag));
         match tokio::time::timeout_at(deadline, task).await {
             Ok(joined) => {
                 joined.map_err(|e| Error::Other(format!("blocking task failed: {e}")))?
             }
-            Err(_) => {
-                cancel.store(true, Ordering::Relaxed);
-                Err(Error::Timeout { secs: self.request_timeout.as_secs() })
-            }
+            // `cancel` drops here and stops the generation.
+            Err(_) => Err(Error::Timeout { secs: self.request_timeout.as_secs() }),
         }
     }
+
+    /// A streamed turn: deltas go to `sink` as they are settled.
+    async fn stream(&self, req: ChatRequest, sink: DeltaSink) -> Result<ChatResponse> {
+        self.bounded(req, move |engine, cache, req, cancel| {
+            let mut sink = sink;
+            Self::run_stream_sync(engine, cache, req, &mut *sink, cancel)
+        })
+        .await
+    }
+}
+
+/// Sets a generation's cancel flag when dropped, which stops it at its next
+/// snapshot. Setting it after the generation has finished does nothing.
+struct CancelOnDrop(Arc<AtomicBool>);
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+fn stopped_early() -> Error {
+    Error::Other("generation stopped before completion".into())
 }
 
 /// A turn in progress: the session it runs on and what to send it.
@@ -398,22 +445,9 @@ impl<E: SessionEngine> ChatBackend for SessionChatBackend<E> {
         if !req.stop.is_empty() && req.schema.is_none() {
             return self.stream(req, Box::new(|_| true)).await;
         }
-        let deadline = self.deadline(&req);
-        let engine = self.engine.clone();
-        let cache = self.cache.clone();
-        let task = tokio::task::spawn_blocking(move || Self::run_sync(&engine, &cache, req));
-        // The timeout abandons the *wait*, not the work: the blocking thread
-        // (and the Swift task behind it) runs to completion and its session
-        // is dropped when it finishes. That leaks a blocking-pool thread for
-        // the duration of the hung call, which is bounded and preferable to
-        // hanging the request forever. The request, and its `hold`, live
-        // until then.
-        match tokio::time::timeout_at(deadline, task).await {
-            Ok(joined) => {
-                joined.map_err(|e| Error::Other(format!("blocking task failed: {e}")))?
-            }
-            Err(_) => Err(Error::Timeout { secs: self.request_timeout.as_secs() }),
-        }
+        // Otherwise the reply is collected whole, but still generated as a
+        // stream, so that a timeout or a client that left stops it.
+        self.bounded(req, Self::run_sync).await
     }
 
     async fn complete_stream(&self, req: ChatRequest, mut sink: DeltaSink) -> Result<ChatResponse> {
@@ -1020,6 +1054,161 @@ mod tests {
             .unwrap_err();
         assert!(matches!(err, Error::Inference(_)), "{err:?}");
         assert!(b.cache.lock().unwrap().is_empty());
+    }
+
+    /// Streams `snapshots` numbered snapshots, `every` apart, recording
+    /// what each call was given and how far it got.
+    struct PacedEngine {
+        snapshots: usize,
+        every: Duration,
+        delivered: Arc<AtomicUsize>,
+        /// Set once a generation has returned, stopped or not.
+        ended: Arc<AtomicUsize>,
+        schemas: Mutex<Vec<bool>>,
+        creates: AtomicUsize,
+    }
+
+    impl PacedEngine {
+        fn new(snapshots: usize, every: Duration) -> Self {
+            Self {
+                snapshots,
+                every,
+                delivered: Arc::default(),
+                ended: Arc::default(),
+                schemas: Mutex::default(),
+                creates: AtomicUsize::new(0),
+            }
+        }
+    }
+
+    impl SessionEngine for PacedEngine {
+        type Session = StreamSession;
+        fn availability(&self) -> Availability {
+            Availability::Available
+        }
+        fn create(&self, _instructions: &str) -> Result<StreamSession> {
+            self.creates.fetch_add(1, Ordering::SeqCst);
+            Ok(StreamSession::default())
+        }
+        fn respond(&self, _s: &mut StreamSession, _p: &str, _o: &RespondOptions) -> Result<EngineResponse> {
+            panic!("a blocking respond can't be stopped: every turn must stream");
+        }
+        fn respond_stream(
+            &self,
+            s: &mut StreamSession,
+            _p: &str,
+            o: &RespondOptions,
+            on_snapshot: &mut (dyn FnMut(&str) -> bool + Send),
+        ) -> Result<StreamedResponse> {
+            assert!(!s.interrupted, "reused an interrupted session");
+            self.schemas.lock().unwrap().push(o.schema.is_some());
+            let mut text = String::new();
+            let mut cancelled = false;
+            for i in 0..self.snapshots {
+                std::thread::sleep(self.every);
+                text.push_str(&format!("{i} "));
+                self.delivered.fetch_add(1, Ordering::SeqCst);
+                if !on_snapshot(&text) {
+                    s.interrupted = true;
+                    cancelled = true;
+                    break;
+                }
+            }
+            if o.schema.is_some() && !cancelled {
+                text = "{\"b\": 2, \"a\": 1}".into();
+            }
+            self.ended.fetch_add(1, Ordering::SeqCst);
+            Ok(StreamedResponse { response: EngineResponse::text(text), cancelled })
+        }
+    }
+
+    fn paced(engine: PacedEngine, timeout: Duration) -> SessionChatBackend<PacedEngine> {
+        SessionChatBackend::new(engine, Duration::from_secs(60), timeout)
+    }
+
+    /// Wait (up to 10 s, for slow CI machines) until `done` holds.
+    async fn until(done: impl Fn() -> bool) {
+        let started = std::time::Instant::now();
+        while !done() {
+            assert!(started.elapsed() < Duration::from_secs(10), "timed out waiting");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn non_streamed_turns_stream_and_are_collected_whole() {
+        let b = paced(PacedEngine::new(3, Duration::ZERO), Duration::from_secs(60));
+        let first = vec![ChatMessage::new(Role::User, "count")];
+        let r = b.complete(req(first.clone())).await.unwrap();
+        assert_eq!((r.content.as_str(), r.finish, r.constrained), ("0 1 2 ", FinishReason::Stop, false));
+        // Guided output streams too, and comes back in schema order.
+        let mut guided = req(vec![ChatMessage::new(Role::User, "extract")]);
+        guided.schema = Some(
+            JsonSchema::parse(&serde_json::json!({
+                "type": "object",
+                "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}},
+                "required": ["a", "b"]
+            }))
+            .unwrap(),
+        );
+        let r = b.complete(guided).await.unwrap();
+        assert_eq!((r.content.as_str(), r.constrained), (r#"{"a":1,"b":2}"#, true));
+        assert_eq!(*b.engine.schemas.lock().unwrap(), [false, true]);
+        // A completed turn is kept for its follow-up, as before.
+        let mut second = first;
+        second.push(ChatMessage::new(Role::Assistant, "0 1 2 "));
+        second.push(ChatMessage::new(Role::User, "again"));
+        b.complete(req(second)).await.unwrap();
+        assert_eq!(b.engine.creates.load(Ordering::SeqCst), 2, "the follow-up resumed the first session");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_non_streamed_timeout_stops_generation() {
+        // 200 snapshots 10 ms apart: two seconds' work, timed out at 100 ms.
+        let engine = PacedEngine::new(200, Duration::from_millis(10));
+        let (delivered, ended) = (engine.delivered.clone(), engine.ended.clone());
+        let b = paced(engine, Duration::from_millis(100));
+        for schema in [None, Some(JsonSchema::parse(&serde_json::json!({"type": "object"})).unwrap())] {
+            let before = delivered.load(Ordering::SeqCst);
+            let ended_before = ended.load(Ordering::SeqCst);
+            let mut r = req(vec![ChatMessage::new(Role::User, "an essay")]);
+            r.schema = schema;
+            let err = b.complete(r).await.unwrap_err();
+            assert!(matches!(err, Error::Timeout { .. }), "{err:?}");
+            // Generation stops at its next snapshot, not at the reply's end.
+            until(|| ended.load(Ordering::SeqCst) > ended_before).await;
+            let ran = delivered.load(Ordering::SeqCst) - before;
+            assert!(ran < 100, "generation ran on for {ran} snapshots after the timeout");
+        }
+        assert!(b.cache.lock().unwrap().is_empty(), "an interrupted session is never kept");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_dropped_request_stops_generation() {
+        // A client that leaves drops the request's future: no timeout fires.
+        let engine = PacedEngine::new(200, Duration::from_millis(10));
+        let (delivered, ended) = (engine.delivered.clone(), engine.ended.clone());
+        let b = Arc::new(paced(engine, Duration::from_secs(60)));
+        for stream in [false, true] {
+            let before = delivered.load(Ordering::SeqCst);
+            let ended_before = ended.load(Ordering::SeqCst);
+            let task = tokio::spawn({
+                let b = b.clone();
+                async move {
+                    let r = req(vec![ChatMessage::new(Role::User, "an essay")]);
+                    match stream {
+                        false => b.complete(r).await,
+                        // A sink that never says the client left.
+                        true => b.complete_stream(r, Box::new(|_| true)).await,
+                    }
+                }
+            });
+            until(|| delivered.load(Ordering::SeqCst) > before).await;
+            task.abort();
+            until(|| ended.load(Ordering::SeqCst) > ended_before).await;
+            let ran = delivered.load(Ordering::SeqCst) - before;
+            assert!(ran < 100, "generation ran on for {ran} snapshots after the client left");
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -79,10 +79,13 @@ pub trait SessionEngine: Send + Sync + 'static {
         opts: &RespondOptions,
     ) -> Result<EngineResponse>;
 
-    /// Like [`respond`](Self::respond), but calls `on_snapshot` with the
-    /// cumulative text as it is generated; returning false stops generation.
-    /// Plain text only (`opts.schema` must be None). A session whose stream
-    /// was stopped early must not be used again.
+    /// Like [`respond`](Self::respond), but calls `on_snapshot` as the
+    /// reply is generated; returning false stops generation. For plain text
+    /// it is given the cumulative text. With `opts.schema` generation is
+    /// guided as `respond`'s is, and a snapshot's text isn't to be read
+    /// (the shim passes none: partial JSON isn't prefix-stable); snapshots
+    /// are then only the chance to stop. The final response holds the JSON. A session whose stream was stopped
+    /// early must not be used again.
     ///
     /// The default delivers the whole reply as a single snapshot.
     fn respond_stream(

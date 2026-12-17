@@ -702,6 +702,18 @@ with an error instead of silently sending different text. Apple's own
 `fm serve` carries a warning for this case. All snapshots observed on
 macOS 27 extended their predecessors.
 
+*Amended by #197 (December 2026):* every `apple-fm` turn now generates
+through `streamResponse`, non-streamed and guided ones included, so that
+a request timeout or a client that leaves stops it at its next snapshot.
+A blocking `respond` can't be stopped: Foundation Models went on
+generating until the reply was complete, holding the Neural Engine, and
+with it the ANE chat lane (D53), for about 25 s after a 3 s timeout. A
+non-streamed reply is collected from the stream and post-processed as the
+blocking reply was, and a guided stream's snapshots carry no text to
+Rust, only the chance to stop; its reply is the final content's JSON.
+Requests compared before and after the change returned the same text,
+finish reason and usage.
+
 ## D24 — ANE eligibility is judged by Core ML's compute plan; the latency ratio is evidence
 `ane_check`'s pass/fail used to be a latency ratio: median `.cpuOnly` over
 `.cpuAndNeuralEngine`, gated at 1.5x. On macOS 27 that gate flagged

@@ -218,8 +218,12 @@ models' queue:
 - its requests run one at a time, in arrival order with the open models';
 - past the queue, a request is a 503 `backend_busy` with `Retry-After: 5`;
 - its timeout counts time spent in the queue;
-- a request that timed out keeps its turn until Foundation Models has
-  actually stopped generating, so the next request doesn't overlap it.
+- a request that timed out, or whose client left, is stopped at
+  Foundation Models' next snapshot, streamed or not, and keeps its turn
+  until then, so the next request doesn't overlap it;
+- the first open-model request after an `apple-fm` request may take up to
+  about a second longer, while the open model's programs return to the
+  Neural Engine (counted in `/health` as `reloads`, not as stalls).
 
 ### Guardrail refusals
 

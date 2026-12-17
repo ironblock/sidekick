@@ -38,6 +38,8 @@ extern "C" {
         session: *mut c_void,
         prompt: *const u8,
         prompt_len: usize,
+        schema_json: *const u8,
+        schema_len: usize,
         temperature: f64,
         sampling: i32,
         probability_threshold: f64,
@@ -123,6 +125,14 @@ unsafe fn take_error(err: *mut c_char, context: &str) -> Error {
     Error::Inference(format!("{context}: {message}"))
 }
 
+/// The guided-generation schema in the shim's form; empty for plain text.
+fn schema_text(opts: &RespondOptions) -> String {
+    opts.schema
+        .as_ref()
+        .map(|s| bridge::schema_json(s).to_string())
+        .unwrap_or_default()
+}
+
 pub struct FfiSession(NonNull<c_void>);
 
 // SAFETY: the session pointer is only ever used by one caller at a time
@@ -180,13 +190,7 @@ impl SessionEngine for FfiEngine {
         opts: &RespondOptions,
         on_snapshot: &mut (dyn FnMut(&str) -> bool + Send),
     ) -> Result<StreamedResponse> {
-        if opts.schema.is_some() {
-            // Constrained output isn't streamed (partial JSON snapshots
-            // aren't prefix-stable): deliver it whole.
-            let response = self.respond(session, prompt, opts)?;
-            let cancelled = !on_snapshot(&response.text);
-            return Ok(StreamedResponse { response, cancelled });
-        }
+        let schema_text = schema_text(opts);
         let (sampling, threshold, seed, has_seed) =
             Sampling::for_request(opts.temperature, opts.top_p, opts.seed).ffi();
         let mut context = SnapshotContext { callback: on_snapshot, panic: None };
@@ -198,6 +202,8 @@ impl SessionEngine for FfiEngine {
                 session.0.as_ptr(),
                 prompt.as_ptr(),
                 prompt.len(),
+                schema_text.as_ptr(),
+                schema_text.len(),
                 opts.temperature.map(f64::from).unwrap_or(-1.0),
                 sampling,
                 threshold,
@@ -252,11 +258,7 @@ impl SessionEngine for FfiEngine {
         prompt: &str,
         opts: &RespondOptions,
     ) -> Result<EngineResponse> {
-        let schema_text = opts
-            .schema
-            .as_ref()
-            .map(|s| bridge::schema_json(s).to_string())
-            .unwrap_or_default();
+        let schema_text = schema_text(opts);
         let (sampling, threshold, seed, has_seed) =
             Sampling::for_request(opts.temperature, opts.top_p, opts.seed).ffi();
         let mut out: *mut u8 = std::ptr::null_mut();
