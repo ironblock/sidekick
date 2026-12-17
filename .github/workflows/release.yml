@@ -131,7 +131,10 @@ jobs:
           done
 
       - name: ONNX Runtime (pinned, sha256-checked)
-        run: echo "ORT_LIB=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime" osx-arm64)" >> "$GITHUB_ENV"
+        # Assigned first, so a failed fetch fails this step.
+        run: |
+          lib=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime" osx-arm64)
+          echo "ORT_LIB=$lib" >> "$GITHUB_ENV"
 
       - name: Package
         id: package
@@ -212,7 +215,10 @@ jobs:
       - name: Build
         run: cargo build --release -p sidekick-server --features onnx --bin sidekickd
       - name: ONNX Runtime (pinned, sha256-checked)
-        run: echo "ORT_LIB=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime" ${{ matrix.ort }})" >> "$GITHUB_ENV"
+        # Assigned first, so a failed fetch fails this step.
+        run: |
+          lib=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime" ${{ matrix.ort }})
+          echo "ORT_LIB=$lib" >> "$GITHUB_ENV"
       - name: Package
         run: |
           VERSION="${GITHUB_REF_NAME}"
@@ -277,7 +283,10 @@ jobs:
         # the macOS archives' signatures alike.
         run: tools/sign_sidekickd.sh target/release/sidekickd
       - name: ONNX Runtime (pinned 1.23.2, sha256-checked)
-        run: echo "ORT_LIB=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime" osx-x86_64)" >> "$GITHUB_ENV"
+        # Assigned first, so a failed fetch fails this step.
+        run: |
+          lib=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime" osx-x86_64)
+          echo "ORT_LIB=$lib" >> "$GITHUB_ENV"
       - name: Package
         run: |
           VERSION="${GITHUB_REF_NAME}"

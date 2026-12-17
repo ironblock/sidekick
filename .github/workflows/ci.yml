@@ -74,7 +74,10 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: ONNX Runtime (pinned, sha256-checked)
-        run: echo "ORT_DYLIB_PATH=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime")" >> "$GITHUB_ENV"
+        # Assigned first, so a failed fetch fails this step.
+        run: |
+          lib=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime")
+          echo "ORT_DYLIB_PATH=$lib" >> "$GITHUB_ENV"
       - name: Test with the onnx backend
         env:
           SIDEKICK_REQUIRE_ONNX: "1"
@@ -124,7 +127,10 @@ jobs:
         with:
           key: macos-intel
       - name: ONNX Runtime (pinned 1.23.2, sha256-checked)
-        run: echo "ORT_DYLIB_PATH=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime" osx-x86_64)" >> "$GITHUB_ENV"
+        # Assigned first, so a failed fetch fails this step.
+        run: |
+          lib=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime" osx-x86_64)
+          echo "ORT_DYLIB_PATH=$lib" >> "$GITHUB_ENV"
       - name: Test with Core ML and the onnx backend
         env:
           SIDEKICK_REQUIRE_ONNX: "1"
@@ -167,7 +173,10 @@ jobs:
           xcodebuild -version
           echo "macOS SDK: $(xcrun --show-sdk-version)"
       - name: ONNX Runtime (pinned, sha256-checked)
-        run: echo "ORT_DYLIB_PATH=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime")" >> "$GITHUB_ENV"
+        # Assigned first, so a failed fetch fails this step.
+        run: |
+          lib=$(tools/fetch_onnxruntime.sh "$RUNNER_TEMP/onnxruntime")
+          echo "ORT_DYLIB_PATH=$lib" >> "$GITHUB_ENV"
       - name: Test with all features (Core ML + ONNX + real FM shim + C ABI)
         env:
           SIDEKICK_REQUIRE_ONNX: "1"
