@@ -218,8 +218,15 @@ models' queue:
 - its requests run one at a time, in arrival order with the open models';
 - past the queue, a request is a 503 `backend_busy` with `Retry-After: 5`;
 - its timeout counts time spent in the queue;
-- a request that timed out keeps its turn until Foundation Models has
-  actually stopped generating, so the next request doesn't overlap it.
+- a request that timed out, or whose client left, is stopped at
+  Foundation Models' next snapshot, streamed or not, and gives up its turn
+  there. Foundation Models may still be winding down when the next
+  request starts, which can then run slower, or rarely fail, while the
+  two overlap ([#241](https://github.com/ironblock/sidekick/issues/241));
+- the first open-model request after an `apple-fm` request that generated
+  may take up to about a second longer, while the open model's programs
+  return to the Neural Engine (counted in `/health` as `reloads`, not as
+  stalls).
 
 ### Guardrail refusals
 
@@ -592,7 +599,13 @@ with the reason: its decoder hung, and a restart recovers it; or
 `load_failed`, its last load's error in `load_error`, which the next request
 retries), its own `queue_depth` and the lane's (`lane_queue_depth`), loads,
 its decoder's calls, stalls (calls past
-five times the warm median: other work on the Neural Engine) and warm
+five times the warm median: other work on the Neural Engine), reloads
+(`reloads`, with the latest one's `last_reload_ms` and
+`since_last_reload_secs`: a first call after another model's turn on the
+lane, in practice an `apple-fm` request's, that took as long as a stall
+but no more than 2 s, because the other model had evicted the decoder's
+programs and the call ran them back; these aren't counted as stalls, and
+a slower first call still is one) and warm
 median, and its Neural Engine share (`ane`: measured at its load, and
 estimated from its weights before); the ANE chat lane (`chat.lane`: the
 request running, those waiting, the resident open model, and the

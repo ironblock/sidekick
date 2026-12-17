@@ -51,13 +51,30 @@ pub struct ChatRequest {
     /// finished, not just until the backend stops waiting for it: a backend
     /// moves the request into the thread that does the work. The ANE chat
     /// lane puts its turn here, so that the next request doesn't start on
-    /// the Neural Engine while an abandoned one still runs.
+    /// the Neural Engine while an abandoned one still runs. A backend calls
+    /// [`WorkHold::started`] once its model has begun generating.
     pub hold: Option<WorkHold>,
+}
+
+/// What a [`WorkHold`] holds: kept alive while a request's work runs, and
+/// told when the work has started using the model.
+pub trait Hold: Send + Sync {
+    /// The model has begun generating for the request: it has produced
+    /// output, so it ran. The default does nothing.
+    fn started(&self) {}
 }
 
 /// Something a [`ChatRequest`] keeps alive while its work runs.
 #[derive(Clone)]
-pub struct WorkHold(pub std::sync::Arc<dyn std::any::Any + Send + Sync>);
+pub struct WorkHold(pub std::sync::Arc<dyn Hold>);
+
+impl WorkHold {
+    /// Tell the holder that the model has begun generating (see
+    /// [`Hold::started`]). Calling it again does no harm.
+    pub fn started(&self) {
+        self.0.started();
+    }
+}
 
 impl std::fmt::Debug for WorkHold {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

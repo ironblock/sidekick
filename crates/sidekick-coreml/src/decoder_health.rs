@@ -1,5 +1,6 @@
 //! A stateful decoder's health, readable from any thread: whether it has
-//! failed, how its calls are timed, and how many stalled. Also the per-call
+//! failed, how its calls are timed, how many stalled, and how many reloaded
+//! its programs after other work had the Neural Engine. Also the per-call
 //! watchdog that marks a decoder failed when an ANE prediction hangs.
 //!
 //! Platform-neutral, so the bookkeeping is tested everywhere; the decoder
@@ -22,6 +23,16 @@ pub const DEFAULT_CALL_TIMEOUT: Duration = Duration::from_secs(60);
 /// budget").
 pub const STALL_FACTOR: f64 = 5.0;
 
+/// The slowest call that can count as a reload. A call past the stall bar
+/// just after another model's turn on the Neural Engine, when the decoder
+/// was told to expect it ([`DecoderMonitor::expect_reload`]), counts as a
+/// reload instead of a stall: the system evicted the decoder's idle
+/// programs for that work, and the call ran them back. #187 measured
+/// reloads of 0.1–1.2 s on the 2B build, and #198's measurement 0.6–1.2 s
+/// after Foundation Models' turns; 2 s leaves a margin over both. A slower
+/// first call is more than a reload, and stays a stall.
+pub const RELOAD_MAX: Duration = Duration::from_secs(2);
+
 /// Calls after a load that aren't timed for the median: the first runs the
 /// programs onto the ANE.
 const WARMUP_CALLS: u64 = 2;
@@ -40,13 +51,21 @@ pub struct DecoderHealth {
     pub failed: Option<String>,
     /// T-token calls through the whole chain since the load.
     pub calls: u64,
-    /// Calls slower than [`STALL_FACTOR`] times the warm median.
+    /// Calls slower than [`STALL_FACTOR`] times the warm median, reloads
+    /// excepted.
     pub stalls: u64,
     /// The median of recent calls that weren't stalls, once enough have run.
     pub warm_median_ms: Option<f64>,
     /// The latest stall's duration, and how long ago it ended.
     pub last_stall_ms: Option<f64>,
     pub since_last_stall: Option<Duration>,
+    /// Calls past the stall bar, but within [`RELOAD_MAX`], that the
+    /// decoder had been told to expect: the first after another model's
+    /// turn on the Neural Engine, which reloaded its programs. The latest
+    /// one's duration, and how long ago it ended.
+    pub reloads: u64,
+    pub last_reload_ms: Option<f64>,
+    pub since_last_reload: Option<Duration>,
     /// The KV state was replaced after a failed call or a non-finite logit.
     pub state_resets: u64,
 }
@@ -58,6 +77,10 @@ struct Inner {
     stalls: u64,
     window: VecDeque<f64>,
     last_stall: Option<(f64, Instant)>,
+    /// The next call may reload the programs.
+    reload_expected: bool,
+    reloads: u64,
+    last_reload: Option<(f64, Instant)>,
     state_resets: u64,
 }
 
@@ -98,6 +121,9 @@ impl DecoderMonitor {
             warm_median_ms: inner.median(),
             last_stall_ms: inner.last_stall.map(|(ms, _)| ms),
             since_last_stall: inner.last_stall.map(|(_, at)| at.elapsed()),
+            reloads: inner.reloads,
+            last_reload_ms: inner.last_reload.map(|(ms, _)| ms),
+            since_last_reload: inner.last_reload.map(|(_, at)| at.elapsed()),
             state_resets: inner.state_resets,
         }
     }
@@ -115,33 +141,63 @@ impl DecoderMonitor {
         }
     }
 
+    /// Another model has had the Neural Engine since the last call (in the
+    /// daemon, another model's turn on the chat lane: Foundation Models'),
+    /// so the next call may reload the decoder's programs. If it is past
+    /// the stall bar but within [`RELOAD_MAX`], it counts as a reload rather
+    /// than a stall: the daemon scheduled that cost itself, while stalls
+    /// measure contention it doesn't control. Before the warm median is
+    /// known, the call is kept out of it either way.
+    pub fn expect_reload(&self) {
+        self.lock().reload_expected = true;
+    }
+
     /// Record one completed call through the chain. Returns whether it was a
-    /// stall: slower than [`STALL_FACTOR`] times the warm median. A stall
-    /// doesn't enter the median, so contention doesn't raise the bar.
+    /// stall: slower than [`STALL_FACTOR`] times the warm median, and not a
+    /// reload that [`expect_reload`](Self::expect_reload) announced. Neither
+    /// enters the median, so contention doesn't raise the bar, and neither
+    /// does an announced call made before the median is known.
     pub fn record_call(&self, elapsed: Duration) -> bool {
         let ms = elapsed.as_secs_f64() * 1e3;
         let mut inner = self.lock();
         inner.calls += 1;
+        // Only the first call after the announcement can be its reload.
+        let reload_expected = std::mem::take(&mut inner.reload_expected);
         if inner.calls <= WARMUP_CALLS {
             return false;
         }
-        if inner
-            .median()
-            .is_some_and(|median| ms > STALL_FACTOR * median)
-        {
+        let Some(median) = inner.median() else {
+            // Too few timed calls to judge. A call that may have reloaded
+            // the programs would skew the median they build.
+            if !reload_expected {
+                push_timed(&mut inner, ms);
+            }
+            return false;
+        };
+        if ms > STALL_FACTOR * median {
+            if reload_expected && elapsed <= RELOAD_MAX {
+                inner.reloads += 1;
+                inner.last_reload = Some((ms, Instant::now()));
+                return false;
+            }
             inner.stalls += 1;
             inner.last_stall = Some((ms, Instant::now()));
             return true;
         }
-        inner.window.push_back(ms);
-        if inner.window.len() > MEDIAN_WINDOW {
-            inner.window.pop_front();
-        }
+        push_timed(&mut inner, ms);
         false
     }
 
     pub fn record_state_reset(&self) {
         self.lock().state_resets += 1;
+    }
+}
+
+/// Add a timed call to the median's window.
+fn push_timed(inner: &mut Inner, ms: f64) {
+    inner.window.push_back(ms);
+    if inner.window.len() > MEDIAN_WINDOW {
+        inner.window.pop_front();
     }
 }
 
@@ -268,6 +324,76 @@ mod tests {
         }
         assert_eq!(m.snapshot().warm_median_ms, Some(54.0));
         assert_eq!(m.snapshot().stalls, 21);
+    }
+
+    #[test]
+    fn an_expected_reload_is_not_a_stall() {
+        let m = DecoderMonitor::new();
+        for _ in 0..WARMUP_CALLS + MIN_TIMED_CALLS as u64 {
+            m.record_call(ms(54));
+        }
+        // Foundation Models had the Neural Engine: the next call reloads.
+        m.expect_reload();
+        assert!(!m.record_call(ms(1200)), "a reload, not a stall");
+        let h = m.snapshot();
+        assert_eq!((h.stalls, h.reloads, h.last_reload_ms), (0, 1, Some(1200.0)));
+        assert!(h.since_last_reload.is_some());
+        assert_eq!(h.warm_median_ms, Some(54.0), "a reload stays out of the median");
+        // Only the first call after it: a second slow one is a stall.
+        assert!(m.record_call(ms(1200)));
+        // An expected reload that doesn't happen counts as neither, and
+        // the expectation doesn't carry over to a later call.
+        m.expect_reload();
+        assert!(!m.record_call(ms(55)));
+        assert!(m.record_call(ms(1200)));
+        let h = m.snapshot();
+        assert_eq!((h.stalls, h.reloads), (2, 1));
+    }
+
+    #[test]
+    fn a_reload_slower_than_the_cap_is_a_stall() {
+        let m = DecoderMonitor::new();
+        for _ in 0..WARMUP_CALLS + MIN_TIMED_CALLS as u64 {
+            m.record_call(ms(54));
+        }
+        m.expect_reload();
+        assert!(!m.record_call(RELOAD_MAX), "at the cap, still a reload");
+        m.expect_reload();
+        assert!(m.record_call(RELOAD_MAX + ms(1)), "past the cap, a stall");
+        let h = m.snapshot();
+        assert_eq!((h.reloads, h.stalls), (1, 1));
+        assert_eq!(h.last_stall_ms, Some(2001.0));
+    }
+
+    #[test]
+    fn an_expected_reload_before_the_median_is_known_stays_out_of_it() {
+        let m = DecoderMonitor::new();
+        for _ in 0..WARMUP_CALLS + 3 {
+            m.record_call(ms(54));
+        }
+        // No median yet: the call can be neither a reload nor a stall, but
+        // it mustn't become one of the median's samples either.
+        m.expect_reload();
+        assert!(!m.record_call(ms(1200)));
+        for _ in 0..MIN_TIMED_CALLS - 3 {
+            m.record_call(ms(54));
+        }
+        let h = m.snapshot();
+        assert_eq!((h.reloads, h.stalls, h.warm_median_ms), (0, 0, Some(54.0)));
+        // The window holds the 54 ms calls only.
+        assert_eq!(m.lock().window.iter().copied().collect::<Vec<_>>(), vec![54.0; MIN_TIMED_CALLS]);
+    }
+
+    #[test]
+    fn an_expected_reload_during_warm_up_is_spent_there() {
+        let m = DecoderMonitor::new();
+        m.expect_reload();
+        m.record_call(ms(5000));
+        for _ in 1..WARMUP_CALLS + MIN_TIMED_CALLS as u64 {
+            m.record_call(ms(54));
+        }
+        assert!(m.record_call(ms(1200)), "the load's first call took the expectation");
+        assert_eq!(m.snapshot().reloads, 0);
     }
 
     #[test]
