@@ -1,4 +1,4 @@
-//! The JSON envelope the Swift shim returns from `sk_fm_respond`, and its
+//! The JSON envelope the Swift shim returns from `sk_fm_respond_stream`, and its
 //! mapping to engine responses and sidekick errors.
 //!
 //! The shim classifies Foundation Models errors by *type* into a small set

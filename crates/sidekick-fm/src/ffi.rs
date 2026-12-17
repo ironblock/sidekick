@@ -18,7 +18,7 @@ extern "C" {
         err: *mut *mut c_char,
     ) -> *mut c_void;
     fn sk_fm_session_free(session: *mut c_void);
-    fn sk_fm_respond(
+    fn sk_fm_respond_stream(
         session: *mut c_void,
         prompt: *const u8,
         prompt_len: usize,
@@ -30,20 +30,7 @@ extern "C" {
         seed: u64,
         has_seed: i32,
         max_tokens: i64,
-        out: *mut *mut u8,
-        out_len: *mut usize,
-        err: *mut *mut c_char,
-    ) -> i32;
-    fn sk_fm_respond_stream(
-        session: *mut c_void,
-        prompt: *const u8,
-        prompt_len: usize,
-        temperature: f64,
-        sampling: i32,
-        probability_threshold: f64,
-        seed: u64,
-        has_seed: i32,
-        max_tokens: i64,
+        snapshot_text: i32,
         on_snapshot: SnapshotCallback,
         ctx: *mut c_void,
         out: *mut *mut u8,
@@ -123,6 +110,14 @@ unsafe fn take_error(err: *mut c_char, context: &str) -> Error {
     Error::Inference(format!("{context}: {message}"))
 }
 
+/// The guided-generation schema in the shim's form; empty for plain text.
+fn schema_text(opts: &RespondOptions) -> String {
+    opts.schema
+        .as_ref()
+        .map(|s| bridge::schema_json(s).to_string())
+        .unwrap_or_default()
+}
+
 pub struct FfiSession(NonNull<c_void>);
 
 // SAFETY: the session pointer is only ever used by one caller at a time
@@ -180,13 +175,7 @@ impl SessionEngine for FfiEngine {
         opts: &RespondOptions,
         on_snapshot: &mut (dyn FnMut(&str) -> bool + Send),
     ) -> Result<StreamedResponse> {
-        if opts.schema.is_some() {
-            // Constrained output isn't streamed (partial JSON snapshots
-            // aren't prefix-stable): deliver it whole.
-            let response = self.respond(session, prompt, opts)?;
-            let cancelled = !on_snapshot(&response.text);
-            return Ok(StreamedResponse { response, cancelled });
-        }
+        let schema_text = schema_text(opts);
         let (sampling, threshold, seed, has_seed) =
             Sampling::for_request(opts.temperature, opts.top_p, opts.seed).ffi();
         let mut context = SnapshotContext { callback: on_snapshot, panic: None };
@@ -198,12 +187,15 @@ impl SessionEngine for FfiEngine {
                 session.0.as_ptr(),
                 prompt.as_ptr(),
                 prompt.len(),
+                schema_text.as_ptr(),
+                schema_text.len(),
                 opts.temperature.map(f64::from).unwrap_or(-1.0),
                 sampling,
                 threshold,
                 seed,
                 has_seed,
                 opts.max_tokens.map(i64::from).unwrap_or(0),
+                i32::from(opts.snapshot_text),
                 snapshot_trampoline,
                 &mut context as *mut SnapshotContext<'_> as *mut c_void,
                 &mut out,
@@ -246,52 +238,17 @@ impl SessionEngine for FfiEngine {
         }
     }
 
+    /// The shim has no blocking respond: a reply is always generated as a
+    /// stream (#197), here one that nobody stops.
     fn respond(
         &self,
         session: &mut FfiSession,
         prompt: &str,
         opts: &RespondOptions,
     ) -> Result<EngineResponse> {
-        let schema_text = opts
-            .schema
-            .as_ref()
-            .map(|s| bridge::schema_json(s).to_string())
-            .unwrap_or_default();
-        let (sampling, threshold, seed, has_seed) =
-            Sampling::for_request(opts.temperature, opts.top_p, opts.seed).ffi();
-        let mut out: *mut u8 = std::ptr::null_mut();
-        let mut out_len: usize = 0;
-        let mut err: *mut c_char = std::ptr::null_mut();
-
-        let code = unsafe {
-            sk_fm_respond(
-                session.0.as_ptr(),
-                prompt.as_ptr(),
-                prompt.len(),
-                schema_text.as_ptr(),
-                schema_text.len(),
-                opts.temperature.map(f64::from).unwrap_or(-1.0),
-                sampling,
-                threshold,
-                seed,
-                has_seed,
-                opts.max_tokens.map(i64::from).unwrap_or(0),
-                &mut out,
-                &mut out_len,
-                &mut err,
-            )
-        };
-
-        if code != 0 {
-            return Err(unsafe { take_error(err, "respond") });
-        }
-        if out.is_null() {
-            return Err(Error::Inference("respond: shim returned null buffer".into()));
-        }
-        // SAFETY: shim guarantees `out` is a valid UTF-8 buffer of `out_len`
-        // bytes that we own.
-        let json = unsafe { take_buffer(out, out_len) };
-        envelope::parse_response(&json, DEFAULT_CONTEXT_SIZE)
+        let opts = RespondOptions { snapshot_text: false, ..opts.clone() };
+        let streamed = self.respond_stream(session, prompt, &opts, &mut |_| true)?;
+        Ok(streamed.response)
     }
 }
 

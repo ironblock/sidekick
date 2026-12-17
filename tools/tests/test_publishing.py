@@ -163,6 +163,28 @@ class LedgerTest(unittest.TestCase):
             run("--ledger", str(self.ledger), "verify", str(self.build))
         self.assertIn("compiled program: sha256 differs: model_128.mlmodelc/model.mil", str(e.exception))
 
+    def test_a_fetched_install_verifies_without_its_fetch_record(self):
+        self.add()
+        (self.build / "fetch.toml").write_text('repository = "sidekickd/example"\n')
+        self.assertIn("matches", run("--ledger", str(self.ledger), "verify", str(self.build)))
+        self.add()  # adding the install records nothing new
+        self.assertEqual(len(json.loads(self.ledger.read_text())["builds"]), 1)
+        self.assertNotIn("fetch.toml", [p for e in self.entry()["files"] for p in e["paths"]])
+
+    def test_adding_a_fetched_install_first_records_the_clean_build(self):
+        clean = make_build(self.dir / "clean")
+        (self.build / "fetch.toml").write_text('repository = "sidekickd/example"\n')
+        self.add()
+        run("--ledger", str(self.ledger), "add", str(clean), "--recorded", "2026-10-23")
+        self.assertEqual(len(json.loads(self.ledger.read_text())["builds"]), 1)
+
+    def test_a_fetch_record_inside_a_build_is_part_of_it(self):
+        self.add()
+        (self.build / "model_128.mlmodelc" / "fetch.toml").write_text("part of the build\n")
+        with self.assertRaises(SystemExit) as e:
+            run("--ledger", str(self.ledger), "verify", str(self.build))
+        self.assertIn("model_128.mlmodelc/fetch.toml", str(e.exception))
+
     def test_verify_names_a_split_shared_file(self):
         self.add()
         w = self.build / "model_256.mlmodelc" / "weights" / "weight.bin"
@@ -199,6 +221,32 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(b["evidence"], "sha256sums")
         self.assertTrue(all(e["size"] is None for e in b["files"]))
         self.assertEqual(ledger.problems(json.loads(other.read_text()), ledger.load_models()), [])
+
+    def test_sums_leave_out_a_top_level_fetch_record(self):
+        self.add()
+        hashed = self.entry()
+        (self.build / "fetch.toml").write_text('repository = "sidekickd/example"\n')
+        sums = self.dir / "SHA256SUMS"
+        out = subprocess.run(["shasum", "-a", "256"] + [str(p.relative_to(self.dir)) for p in sorted(self.build.rglob("*"))
+                                                        if p.is_file()],
+                             cwd=self.dir, capture_output=True, text=True, check=True).stdout
+        sums.write_text(out)
+        other = self.dir / "other.json"
+        run("--ledger", str(other), "add", "--sums", str(sums), "--sums-prefix", "build/",
+            "--model", "bge-small-en-v1.5", "--variant", "fp16")
+        self.assertEqual(json.loads(other.read_text())["builds"][0]["id"], hashed["id"])
+        # deeper in the build, a file of that name is part of it
+        (self.build / "model_128.mlmodelc" / "fetch.toml").write_text("part of the build\n")
+        out = subprocess.run(["shasum", "-a", "256"] + [str(p.relative_to(self.dir)) for p in sorted(self.build.rglob("*"))
+                                                        if p.is_file()],
+                             cwd=self.dir, capture_output=True, text=True, check=True).stdout
+        sums.write_text(out)
+        third = self.dir / "third.json"
+        run("--ledger", str(third), "add", "--sums", str(sums), "--sums-prefix", "build/",
+            "--model", "bge-small-en-v1.5", "--variant", "fp16")
+        paths = [p for e in json.loads(third.read_text())["builds"][0]["files"] for p in e["paths"]]
+        self.assertIn("model_128.mlmodelc/fetch.toml", paths)
+        self.assertNotIn("fetch.toml", paths)
 
     def test_grades_from_matching_reports(self):
         self.add()
@@ -461,6 +509,34 @@ class ModelCardTest(unittest.TestCase):
         self.assertIn("**Licence: Apache-2.0 · publishing tier 2a.**", card)
         self.assertNotIn("extra_gated_prompt", card)
         self.assertIn("## Checksums", card)
+
+    def test_a_tokenizer_json_that_differs_from_upstream_is_named(self):
+        changes = lambda model: next(l for l in model_card.render(model)[0].splitlines()
+                                     if l.startswith("| Changes in this repository"))
+        self.assertIn("`tokenizer.json` re-serialized", changes("nli-minilm2-l6-h768"))
+        self.assertIn("built by transformers from the upstream vocabulary", changes("nlptown-sentiment"))
+        self.assertNotIn("tokenizer.json", changes("bge-small-en-v1.5"))
+
+    def test_tokenizer_change_rules(self):
+        a, b = "a" * 64, "b" * 64
+        build = lambda sha: {"files": [{"sha256": sha, "paths": ["tokenizer.json"]},
+                                       {"sha256": "c" * 64, "paths": ["sub/tokenizer.json"]}]}
+        change = model_card.tokenizer_change
+        self.assertEqual(change("x", {}, [{"files": []}]), "")  # no tokenizer.json shipped
+        self.assertEqual(change("x", {"upstream_tokenizer": a}, [build(a)]), "")
+        self.assertIn("re-serialized",
+                      change("x", {"upstream_tokenizer": a, "tokenizer_change": "reserialized"}, [build(b)]))
+        self.assertIn("built by transformers",
+                      change("x", {"upstream_tokenizer": "none", "tokenizer_change": "generated"}, [build(b)]))
+        for m, builds in [({}, [build(a)]),                                                 # not recorded
+                          ({"upstream_tokenizer": "a" * 63}, [build(a)]),                   # not a sha256
+                          ({"upstream_tokenizer": a}, [build(b)]),                          # differs, no reason
+                          ({"upstream_tokenizer": a, "tokenizer_change": "generated"}, [build(b)]),
+                          ({"upstream_tokenizer": "none", "tokenizer_change": "reserialized"}, [build(b)]),
+                          ({"upstream_tokenizer": a, "tokenizer_change": "reserialized"}, [build(a)]),
+                          ({"upstream_tokenizer": a, "tokenizer_change": "reserialized"}, [build(a), build(b)])]:
+            with self.assertRaises(SystemExit, msg=(m, len(builds))):
+                change("x", m, builds)
 
     def test_front_matter_is_complete(self):
         card = model_card.render("bge-small-en-v1.5", build_ids=[BGE_COREML])[0]

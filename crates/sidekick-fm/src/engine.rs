@@ -10,6 +10,10 @@ pub struct RespondOptions {
     pub top_p: Option<f32>,
     pub seed: Option<u64>,
     pub max_tokens: Option<u32>,
+    /// Whether [`SessionEngine::respond_stream`]'s snapshots need their
+    /// text. When false, the FFI engine passes none, saving a copy of the
+    /// cumulative reply per snapshot; the final response holds the text.
+    pub snapshot_text: bool,
 }
 
 /// Token accounting for one response, as Foundation Models reports it on
@@ -79,10 +83,15 @@ pub trait SessionEngine: Send + Sync + 'static {
         opts: &RespondOptions,
     ) -> Result<EngineResponse>;
 
-    /// Like [`respond`](Self::respond), but calls `on_snapshot` with the
-    /// cumulative text as it is generated; returning false stops generation.
-    /// Plain text only (`opts.schema` must be None). A session whose stream
-    /// was stopped early must not be used again.
+    /// Like [`respond`](Self::respond), but calls `on_snapshot` as the
+    /// reply is generated; returning false stops generation. For plain text
+    /// with `opts.snapshot_text` it is given the cumulative text. Otherwise
+    /// a snapshot's text isn't to be read (the FFI engine passes none):
+    /// snapshots are then only the chance to stop. With `opts.schema`
+    /// generation is guided as `respond`'s is, and its snapshots never
+    /// carry text, since partial JSON isn't prefix-stable. The final
+    /// response holds the reply, or its JSON. A session whose stream was
+    /// stopped early must not be used again.
     ///
     /// The default delivers the whole reply as a single snapshot.
     fn respond_stream(

@@ -13,7 +13,9 @@
 use crate::decoder::{DecoderProbe, DecoderSpec};
 use crate::engine::{Engine, LoadState};
 use serde_json::{json, Value};
-use sidekick_core::{Availability, ChatBackend, ChatRequest, ChatResponse, DeltaSink, Error, ModelInfo, Result, WorkHold};
+use sidekick_core::{
+    Availability, ChatBackend, ChatRequest, ChatResponse, DeltaSink, Error, Hold, ModelInfo, Result, WorkHold,
+};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -74,6 +76,10 @@ pub struct ChatLane {
     waiting: AtomicUsize,
     /// The model whose request holds the slot.
     running: Mutex<Option<String>>,
+    /// The model whose turn last used the Neural Engine (see
+    /// [`LanePermit::used`]): a turn that took the slot but returned before
+    /// its model ran doesn't count.
+    last: Mutex<Option<String>>,
     resident: Mutex<Option<Resident>>,
 }
 
@@ -85,6 +91,32 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct LanePermit {
     _slot: OwnedSemaphorePermit,
     lane: Arc<ChatLane>,
+    model: String,
+    after: Option<String>,
+}
+
+impl LanePermit {
+    /// The model whose turn last used the Neural Engine before this one,
+    /// when it was another model: its work may have evicted this model's
+    /// programs.
+    pub fn after(&self) -> Option<&str> {
+        self.after.as_deref()
+    }
+
+    /// This turn's model has used the Neural Engine: an open model's job
+    /// was handed to its decoder, or Foundation Models produced output.
+    /// The next turn of another model then follows this one.
+    pub fn used(&self) {
+        *lock(&self.lane.last) = Some(self.model.clone());
+    }
+}
+
+/// Foundation Models' backend reports through its request's hold that it
+/// has begun generating.
+impl Hold for LanePermit {
+    fn started(&self) {
+        self.used();
+    }
 }
 
 impl Drop for LanePermit {
@@ -111,6 +143,7 @@ impl ChatLane {
             options,
             waiting: AtomicUsize::new(0),
             running: Mutex::new(None),
+            last: Mutex::new(None),
             resident: Mutex::new(None),
         });
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
@@ -163,7 +196,8 @@ impl ChatLane {
             }
         };
         *lock(&self.running) = Some(model.to_string());
-        Ok(LanePermit { _slot: slot, lane: self.clone() })
+        let after = lock(&self.last).clone().filter(|last| last != model);
+        Ok(LanePermit { _slot: slot, lane: self.clone(), model: model.to_string(), after })
     }
 
     /// The resident engine for `model`, starting it if needed. Another
@@ -300,8 +334,10 @@ impl ChatLane {
 /// `deadline`, so that its own cancel path runs; and the lane's turn rides
 /// in the request's `hold`, which the backend keeps alive until its work
 /// has really finished (Foundation Models' blocking thread outlives a
-/// timeout). So an abandoned `apple-fm` request still holds the lane while
-/// it runs, and no open model starts beside it.
+/// timeout), and tells once its model has begun generating. So an
+/// abandoned `apple-fm` request holds the lane until Foundation Models'
+/// stream returns at its next snapshot. Foundation Models may still be
+/// winding down then (#241).
 pub struct LanedChat {
     inner: Arc<dyn ChatBackend>,
     lane: Arc<ChatLane>,

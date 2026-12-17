@@ -702,6 +702,21 @@ with an error instead of silently sending different text. Apple's own
 `fm serve` carries a warning for this case. All snapshots observed on
 macOS 27 extended their predecessors.
 
+*Amended by #197 (December 2026):* every `apple-fm` turn now generates
+through `streamResponse`, non-streamed and guided ones included, so that
+a request timeout or a client that leaves stops it at its next snapshot.
+A blocking `respond` can't be stopped: Foundation Models went on
+generating until the reply was complete, holding the Neural Engine, and
+with it the ANE chat lane (D53), for about 25 s after a 3 s timeout. A
+non-streamed reply is collected from the stream and post-processed as the
+blocking reply was, and a guided stream's snapshots carry no text to
+Rust, only the chance to stop; its reply is the final content's JSON.
+Neither does a collected plain-text stream's. The shim's blocking
+`respond` is gone. Requests compared before and after the change returned
+the same text, finish reason and usage. A stopped turn gives up the lane
+when the stream returns, and Foundation Models may still be winding down
+then: the next open-model request can briefly overlap it (#241).
+
 ## D24 — ANE eligibility is judged by Core ML's compute plan; the latency ratio is evidence
 `ane_check`'s pass/fail used to be a latency ratio: median `.cpuOnly` over
 `.cpuAndNeuralEngine`, gated at 1.5x. On macOS 27 that gate flagged
@@ -4579,6 +4594,18 @@ path").
 
 *Amended by D54:* a chat model's build is graded by KL divergence and a
 task check, not by the first-percentile logit cosine and wide flips.
+
+*Amended by #198 (December 2026):* the first decoder call after another
+model's turn on the lane, when it is as slow as a stall but takes no more
+than 2 s, is counted as a reload, not a stall. In practice the other model
+is Foundation Models': its model evicts the idle decoder's programs, and
+that call runs them back (0.6–1.2 s on the 2B build, after 4 of 5
+completed `apple-fm` requests in #196's recheck; 0.1–1.2 s in #187). A
+turn counts only once it used the Neural Engine: Foundation Models
+produced output, or an open model's decoder took the job. A request that
+failed before then doesn't make the next call a reload, and a first call
+slower than 2 s stays a stall. The lane schedules a reload's cost itself;
+stalls are left to measure contention the daemon doesn't control.
 
 ## D54 — Chat models are graded by KL divergence and a task check
 D53 graded an open chat model's build as the parity suite grades a

@@ -250,7 +250,7 @@ policy and the gate (this document), and how to reproduce a build
 | Fidelity | One row per compute path and chip: grade, worst cosine (embedders) or worst \|Δp\| (classifiers), and whether the grading report's file hashes match this repository's files |
 | Benchmark scores | The original model's headline scores, with their source |
 | Training data | Each dataset with its licence and terms, travelling terms, and anything not confirmed from a primary source (collapsed) |
-| Original model | The upstream repository, revision, licence, the licence file this repository carries as `LICENSE` (and `NOTICE`) and where it came from, and the base model; what this repository changed (the modified-files notice Apache-2.0 and the Gemma terms ask for) and any other files the licence requires |
+| Original model | The upstream repository, revision, licence, the licence file this repository carries as `LICENSE` (and `NOTICE`) and where it came from, and the base model; what this repository changed (the modified-files notice Apache-2.0 and the Gemma terms ask for), including a `tokenizer.json` that differs from the upstream revision's (models.toml's `upstream_tokenizer` holds that file's sha256), and any other files the licence requires |
 | Checksums | Per build, collapsed: its ledger build id, what it was built with, and every distinct file's sha256, size and paths |
 
 Names are written for people: "Neural Engine", not `cpu_and_ne`; "Max
@@ -435,8 +435,9 @@ enforce use, and a copy made after download isn't gated.
   none of the buckets fetched may be missing a file. A mismatch installs
   nothing. `ledger.py verify <cache snapshot>/<variant> --partial` makes
   the same check from Python on the cached files. Run on the installed
-  directory, it reports fetch's `fetch.toml`, and for a subset of buckets
-  the rewritten manifest, as differences.
+  directory, it leaves fetch's `fetch.toml` out, as it does whenever it
+  hashes a build; for a subset of buckets it reports the rewritten
+  manifest as a difference.
 - **The model directory is hard links to the cached blobs,** but for the
   text files outside the programs a user may edit, which are copies, with
   the manifest rewritten for exactly the buckets fetched and a
