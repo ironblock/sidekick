@@ -84,6 +84,12 @@ LETTERS = ("A", "B", "C", "D", "F")
 EVIDENCE = ("hashed", "sha256sums")
 REPORT_PATH = {"ane": "coreml-ane", "gpu": "coreml-gpu", "cpu": "coreml-cpu", "onnx-cpu": "onnx-cpu"}
 IGNORED = (".DS_Store",)
+# What `sidekickd fetch` writes at the top of a directory it installs: where
+# the build came from and what was verified. It isn't part of the build, so
+# hashing a build leaves it out (a file of that name deeper in a build is
+# part of the build). It must match PROVENANCE in
+# crates/sidekick-server/src/fetch/install.rs.
+FETCH_RECORD = "fetch.toml"
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 BUCKET_DIR = re.compile(r"^model_(\d+)(?:\.(\d+))?\.mlmodelc$")
@@ -128,12 +134,15 @@ def walk(root, excludes=()):
 
 
 def hash_tree(root, excludes=(), manifest=None):
-    """{relative path: (sha256, size)} for a model directory. A hard-linked
-    file is read once. `manifest` replaces the directory's manifest file
-    (a build installed with another manifest, such as a capped variant)."""
+    """{relative path: (sha256, size)} for a model directory, less a
+    fetched install's FETCH_RECORD. A hard-linked file is read once.
+    `manifest` replaces the directory's manifest file (a build installed
+    with another manifest, such as a capped variant)."""
     seen = {}
     files = {}
     for rel, p in walk(root, excludes):
+        if rel == FETCH_RECORD:
+            continue
         if manifest is not None and rel in MANIFESTS:
             p = Path(manifest)
         st = p.stat()
@@ -459,7 +468,8 @@ def cmd_add(args):
         sums = parse_sums(args.sums, args.sums_prefix or "")
         sizes = parse_sizes(args.sizes, args.sums_prefix or "") if args.sizes else {}
         files = {rel: (sha, sizes.get(rel)) for rel, sha in sums.items()
-                 if rel.rsplit("/", 1)[-1] not in IGNORED and not any(fnmatch.fnmatch(rel, g) for g in excludes)}
+                 if rel.rsplit("/", 1)[-1] not in IGNORED and rel != FETCH_RECORD
+                 and not any(fnmatch.fnmatch(rel, g) for g in excludes)}
         if not files:
             raise SystemExit(f"no files under {args.sums_prefix!r} in {args.sums}")
         if args.sizes and (unsized := sorted(r for r, (_, size) in files.items() if size is None)):
