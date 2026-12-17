@@ -3,9 +3,13 @@
 # revision it was converted from (the committed manifest's `source`, or the
 # parity reference's where the manifest has none), and the path sidekick
 # serves its Core ML build on by default. Hand-kept; one table per model id.
-# `upstream_tokenizer` is the sha256 of tokenizer.json at that revision, or
-# "none" where it has none: tools/model_card.py compares it with the
-# tokenizer.json a build ships, and says on the card when the two differ.
+# `upstream_tokenizer` is the sha256 of the tokenizer.json the converter
+# reads at that revision (at the top level, or in a subfolder such as
+# tokenizer/), or "none" where the revision has none. Where a build ships a
+# different file, `tokenizer_change` says how: "reserialized" (padding and
+# truncation removed and written out again) or "generated" (built from the
+# vocabulary). tools/model_card.py checks both against the ledger and says
+# on the card what changed.
 
 [models."all-minilm-l6-v2"]
 name = "all-MiniLM-L6-v2"
@@ -13,6 +17,7 @@ family = "BERT"
 task = "embed"
 source = "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 upstream_tokenizer = "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"
+tokenizer_change = "reserialized"
 served = "coreml-ane"
 
 [models."bge-small-en-v1.5"]
@@ -84,6 +89,7 @@ family = "BERT"
 task = "classify"
 source = "nlptown/bert-base-multilingual-uncased-sentiment@8f6f4e3a8f70be4b65d3a4a8762b6d781cda240d"
 upstream_tokenizer = "none"
+tokenizer_change = "generated"
 served = "coreml-ane"
 
 [models."laya-en"]
@@ -145,6 +151,7 @@ family = "RoBERTa"
 task = "classify"
 source = "cross-encoder/nli-MiniLM2-L6-H768@b95119ce93d3e065de6214e38cd4a97b0f2f2c6d"
 upstream_tokenizer = "82139106e603ee4e1d5bc99d056ccbed5a92bc24848b1b5a7137c26e00d0dbf6"
+tokenizer_change = "reserialized"
 served = "coreml-gpu"
 
 [models."nli-deberta-v3-xsmall"]
@@ -185,6 +192,7 @@ family = "RoBERTa"
 task = "classify"
 source = "cross-encoder/nli-MiniLM2-L6-H768@b95119ce93d3e065de6214e38cd4a97b0f2f2c6d"
 upstream_tokenizer = "82139106e603ee4e1d5bc99d056ccbed5a92bc24848b1b5a7137c26e00d0dbf6"
+tokenizer_change = "reserialized"
 served = "coreml-ane"
 
 [models."deberta-v3-base-zeroshot-v2.0-c"]

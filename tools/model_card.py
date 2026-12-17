@@ -813,26 +813,46 @@ def training(lic):
     return "\n".join(out)
 
 
+TOKENIZER_CHANGES = {
+    # models.toml's `tokenizer_change`, where the shipped file isn't upstream's
+    "reserialized": ("`tokenizer.json` re-serialized: the upstream tokenizer with its padding and truncation "
+                     "settings removed (sidekick handles padding and length itself), written out again by the "
+                     "tokenizers library, so the file differs from upstream's"),
+    "generated": ("a `tokenizer.json` built by transformers from the upstream vocabulary and tokenizer "
+                  "settings, since the upstream revision has none"),
+}
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+
+
 def tokenizer_change(model, m, builds):
-    """How the builds' tokenizer.json differs from the upstream revision's
-    (models.toml's `upstream_tokenizer`: that file's sha256, or "none"
-    where the revision has none), as a clause of the card's changes; empty
-    when the builds ship upstream's file unchanged."""
+    """How the builds' tokenizer.json differs from the upstream revision's,
+    as a clause of the card's changes; empty when they ship upstream's
+    file unchanged. models.toml's `upstream_tokenizer` is the sha256 of
+    the tokenizer.json the converter reads at the source revision, or
+    "none"; where the shipped file differs, `tokenizer_change` says how,
+    so the card never infers a reason from a hash alone."""
     shipped = {e["sha256"] for b in builds for e in b["files"] if "tokenizer.json" in e["paths"]}
     if not shipped:
         return ""
     upstream = m.get("upstream_tokenizer")
+    change = m.get("tokenizer_change")
     if upstream is None:
-        raise SystemExit(f"{model}: models.toml has no upstream_tokenizer (the sha256 of tokenizer.json at the "
-                         f"source revision, or \"none\") to compare the shipped tokenizer.json with")
-    if upstream == "none":
-        return (", and a `tokenizer.json` generated from the upstream vocabulary files by the tokenizers "
-                "library, since the upstream revision has none")
+        raise SystemExit(f"{model}: models.toml has no upstream_tokenizer (the sha256 of the tokenizer.json its "
+                         f"converter reads at the source revision, or \"none\")")
+    if upstream != "none" and not SHA256.match(upstream):
+        raise SystemExit(f"{model}: upstream_tokenizer {upstream!r} is neither a sha256 nor \"none\"")
+    if len(shipped) > 1:
+        raise SystemExit(f"{model}: its builds ship {len(shipped)} different tokenizer.json files")
     if shipped == {upstream}:
+        if change is not None:
+            raise SystemExit(f"{model}: tokenizer_change is {change!r}, but its builds ship upstream's tokenizer.json")
         return ""
-    return (", and `tokenizer.json` re-serialized: the upstream tokenizer with its padding and truncation "
-            "settings removed (sidekick applies its own), written out again by the tokenizers library, so "
-            "the file differs from upstream's")
+    want = "generated" if upstream == "none" else "reserialized"
+    if change != want:
+        raise SystemExit(f"{model}: its builds' tokenizer.json differs from upstream_tokenizer; models.toml's "
+                         f"tokenizer_change must say how ({want!r} is the only change the converters make "
+                         f"here), not {change!r}")
+    return ", and " + TOKENIZER_CHANGES[change]
 
 
 def original(model, m, manifest_text, backend, builds, lic, link):
