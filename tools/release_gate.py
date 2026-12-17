@@ -96,8 +96,11 @@ program then compiles again.
 
 Safety. Each record notes the free disk before and after it and how many
 programs Apple's ANE compiler finished meanwhile (its unified log). The
-gate stops before a model when free disk is under `--min-free-gib`
-(default 25). A request served on the ANE that takes longer than 90 s (a
+gate stops before a model when available disk is under `--min-free-gib`
+(default 25): on macOS the volume's capacity for important usage, which
+counts the purgeable space (caches and local snapshots macOS deletes on
+demand) that df leaves out. The records' before-and-after readings stay
+df's figure, which moves only with real writes. A request served on the ANE that takes longer than 90 s (a
 hung ANE request fails after about 100 s and can leave the ANE unusable
 until a reboot) stops all further ANE work in the run.
 
@@ -445,7 +448,60 @@ def git(*args) -> str | None:
 
 
 def free_gib(path: Path) -> float:
+    """Free disk as statfs reports it (df's figure): what the records'
+    before-and-after readings use, since it moves only with real writes."""
     return shutil.disk_usage(path).free / 2**30
+
+
+def available_gib(path: Path) -> float:
+    """Disk available for an important write, the figure the disk floor
+    checks. On macOS that is the volume's capacity for important usage,
+    which counts purgeable space (caches and local snapshots macOS deletes
+    on demand) that df leaves out; on a Mac with a warm Core ML cache the
+    two can differ by over 100 GiB. Elsewhere, or if the lookup fails,
+    df's figure."""
+    if sys.platform == "darwin":
+        try:
+            return _important_capacity(path) / 2**30
+        except (OSError, AttributeError, ValueError):
+            pass
+    return free_gib(path)
+
+
+def _important_capacity(path: Path) -> int:
+    """NSURLVolumeAvailableCapacityForImportantUsageKey through
+    CoreFoundation, in bytes."""
+    import ctypes
+    import ctypes.util
+    cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
+    vp = ctypes.c_void_p
+    cf.CFURLCreateFromFileSystemRepresentation.restype = vp
+    cf.CFURLCreateFromFileSystemRepresentation.argtypes = [vp, ctypes.c_char_p, ctypes.c_long, ctypes.c_bool]
+    cf.CFURLCopyResourcePropertyForKey.restype = ctypes.c_bool
+    cf.CFURLCopyResourcePropertyForKey.argtypes = [vp, vp, ctypes.POINTER(vp), ctypes.POINTER(vp)]
+    cf.CFNumberGetValue.restype = ctypes.c_bool
+    cf.CFNumberGetValue.argtypes = [vp, ctypes.c_long, vp]
+    cf.CFRelease.argtypes = [vp]
+    key = vp.in_dll(cf, "kCFURLVolumeAvailableCapacityForImportantUsageKey")
+    raw = os.fsencode(str(path))
+    url = cf.CFURLCreateFromFileSystemRepresentation(None, raw, len(raw), True)
+    if not url:
+        raise OSError(f"can't make a URL of {path}")
+    value, err = vp(), vp()
+    try:
+        if not cf.CFURLCopyResourcePropertyForKey(url, key, ctypes.byref(value), ctypes.byref(err)) \
+                or not value.value:
+            if err.value:
+                cf.CFRelease(err)
+            raise OSError(f"no important-usage capacity for {path}")
+        out = ctypes.c_int64()
+        ok = cf.CFNumberGetValue(value, 4, ctypes.byref(out))  # kCFNumberSInt64Type
+        cf.CFRelease(value)
+        if not ok:
+            raise ValueError("important-usage capacity isn't a 64-bit integer")
+        return out.value
+    finally:
+        cf.CFRelease(url)
 
 
 def ane_compiles(start: float, end: float) -> int | None:
@@ -1608,7 +1664,8 @@ def main() -> int:
     ap.add_argument("--keep-gpu-cache", action="store_true",
                     help="keep Core ML's GPU and CPU entries in the home after each model")
     ap.add_argument("--min-free-gib", type=float, default=25.0,
-                    help="stop before a model when free disk is below this (default 25)")
+                    help="stop before a model when available disk (on macOS, counting purgeable space) "
+                         "is below this (default 25)")
     ap.add_argument("--baseline", type=Path, default=BASELINE)
     ap.add_argument("--json", type=Path, help="write this run's full record here")
     ap.add_argument("--update-baseline", action="store_true")
@@ -1660,9 +1717,9 @@ def gate(args, this_chip, base, tol, by_key, home) -> int:
         if stop:
             not_run.append(t.label)
             continue
-        free = free_gib(home.root)
+        free = available_gib(home.root)
         if free < args.min_free_gib:
-            stop = f"free disk {free:.1f} GiB, under --min-free-gib {args.min_free_gib:g}"
+            stop = f"available disk {free:.1f} GiB, under --min-free-gib {args.min_free_gib:g}"
             print(f"[{t.label}] STOP: {stop}; nothing further runs", flush=True)
             not_run.append(t.label)
             continue
