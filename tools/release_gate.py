@@ -98,11 +98,14 @@ Safety. Each record notes the free disk before and after it and how many
 programs Apple's ANE compiler finished meanwhile (its unified log). The
 gate stops before a model when available disk is under `--min-free-gib`
 (default 25): on macOS the volume's capacity for important usage, which
-counts the purgeable space (caches and local snapshots macOS deletes on
-demand) that df leaves out. The records' before-and-after readings stay
-df's figure, which moves only with real writes. A request served on the ANE that takes longer than 90 s (a
-hung ANE request fails after about 100 s and can leave the ANE unusable
-until a reboot) stops all further ANE work in the run.
+counts the purgeable space macOS frees on demand and df leaves out. Since
+macOS frees it only under pressure, and an ANE compile can write several
+GiB faster, the gate also stops when df's own figure is under
+`--min-df-gib` (default 5). The records' before-and-after readings are
+df's figure, which moves only with real writes. A request served on the
+ANE that takes longer than 90 s (a hung ANE request fails after about
+100 s and can leave the ANE unusable until a reboot) stops all further
+ANE work in the run.
 
 Inputs that aren't committed: the builds, and the parity references
 (`<refs dir>/<model id>/reference.json` and `reference.safetensors`, from
@@ -456,15 +459,15 @@ def free_gib(path: Path) -> float:
 def available_gib(path: Path) -> float:
     """Disk available for an important write, the figure the disk floor
     checks. On macOS that is the volume's capacity for important usage,
-    which counts purgeable space (caches and local snapshots macOS deletes
-    on demand) that df leaves out; on a Mac with a warm Core ML cache the
-    two can differ by over 100 GiB. Elsewhere, or if the lookup fails,
-    df's figure."""
+    which counts purgeable space macOS frees on demand and df leaves out;
+    the two can differ by over 100 GiB. Elsewhere, or if the lookup fails
+    (with a warning), df's figure."""
     if sys.platform == "darwin":
         try:
             return _important_capacity(path) / 2**30
-        except (OSError, AttributeError, ValueError):
-            pass
+        except (OSError, AttributeError, ValueError) as e:
+            print(f"warning: no important-usage capacity for {path} ({e}); the disk floor uses df's figure",
+                  file=sys.stderr, flush=True)
     return free_gib(path)
 
 
@@ -1666,6 +1669,9 @@ def main() -> int:
     ap.add_argument("--min-free-gib", type=float, default=25.0,
                     help="stop before a model when available disk (on macOS, counting purgeable space) "
                          "is below this (default 25)")
+    ap.add_argument("--min-df-gib", type=float, default=5.0,
+                    help="also stop before a model when df's free disk, without purgeable space, is below this "
+                         "(default 5)")
     ap.add_argument("--baseline", type=Path, default=BASELINE)
     ap.add_argument("--json", type=Path, help="write this run's full record here")
     ap.add_argument("--update-baseline", action="store_true")
@@ -1717,9 +1723,10 @@ def gate(args, this_chip, base, tol, by_key, home) -> int:
         if stop:
             not_run.append(t.label)
             continue
-        free = available_gib(home.root)
-        if free < args.min_free_gib:
-            stop = f"available disk {free:.1f} GiB, under --min-free-gib {args.min_free_gib:g}"
+        avail, df_free = available_gib(home.root), free_gib(home.root)
+        if avail < args.min_free_gib or df_free < args.min_df_gib:
+            stop = (f"available disk {avail:.1f} GiB (df {df_free:.1f} GiB), under --min-free-gib "
+                    f"{args.min_free_gib:g} or --min-df-gib {args.min_df_gib:g}")
             print(f"[{t.label}] STOP: {stop}; nothing further runs", flush=True)
             not_run.append(t.label)
             continue
