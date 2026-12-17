@@ -74,6 +74,8 @@ pub struct ChatLane {
     waiting: AtomicUsize,
     /// The model whose request holds the slot.
     running: Mutex<Option<String>>,
+    /// The model whose request held the slot last, or holds it now.
+    last: Mutex<Option<String>>,
     resident: Mutex<Option<Resident>>,
 }
 
@@ -85,6 +87,16 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct LanePermit {
     _slot: OwnedSemaphorePermit,
     lane: Arc<ChatLane>,
+    after: Option<String>,
+}
+
+impl LanePermit {
+    /// The model whose turn came just before this one, when it was another
+    /// model: its work may have evicted this model's programs from the
+    /// Neural Engine.
+    pub fn after(&self) -> Option<&str> {
+        self.after.as_deref()
+    }
 }
 
 impl Drop for LanePermit {
@@ -111,6 +123,7 @@ impl ChatLane {
             options,
             waiting: AtomicUsize::new(0),
             running: Mutex::new(None),
+            last: Mutex::new(None),
             resident: Mutex::new(None),
         });
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
@@ -163,7 +176,8 @@ impl ChatLane {
             }
         };
         *lock(&self.running) = Some(model.to_string());
-        Ok(LanePermit { _slot: slot, lane: self.clone() })
+        let after = lock(&self.last).replace(model.to_string()).filter(|last| last != model);
+        Ok(LanePermit { _slot: slot, lane: self.clone(), after })
     }
 
     /// The resident engine for `model`, starting it if needed. Another

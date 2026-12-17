@@ -4530,6 +4530,14 @@ path").
 *Amended by D54:* a chat model's build is graded by KL divergence and a
 task check, not by the first-percentile logit cosine and wide flips.
 
+*Amended by #198 (December 2026):* the first decoder call after an
+`apple-fm` request's turn in the lane, when it is as slow as a stall, is
+counted as a reload, not a stall. Foundation Models' model evicts the idle
+decoder's programs, and that call runs them back (about 1.2 s on the 2B
+build, after 4 of 5 completed `apple-fm` requests in #196's recheck). The
+lane schedules that cost itself; stalls are left to measure contention
+the daemon doesn't control.
+
 ## D54 — Chat models are graded by KL divergence and a task check
 D53 graded an open chat model's build as the parity suite grades a
 classifier (D26): teacher-forced against the checkpoint in fp32, by the

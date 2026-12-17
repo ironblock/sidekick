@@ -49,6 +49,11 @@ pub trait Decoder: Send {
 /// A decoder's health, from any thread.
 pub trait DecoderProbe: Send + Sync {
     fn status(&self) -> DecoderStatus;
+
+    /// Other work has had the Neural Engine since the decoder's last call
+    /// (Foundation Models' turn in the lane), so its next call may reload
+    /// its programs: if slow, it counts as a reload, not a stall.
+    fn expect_reload(&self) {}
 }
 
 /// A snapshot of a decoder's health (`sidekick_coreml::DecoderHealth`).
@@ -60,11 +65,18 @@ pub struct DecoderStatus {
     /// T-token calls since the load.
     pub calls: u64,
     /// Calls slower than five times the warm median: other work on the
-    /// Neural Engine, this daemon's or another app's.
+    /// Neural Engine, this daemon's or another app's. Reloads aren't
+    /// counted here.
     pub stalls: u64,
     pub warm_median_ms: Option<f64>,
     pub last_stall_ms: Option<f64>,
     pub since_last_stall: Option<Duration>,
+    /// Calls as slow as a stall that were the first after Foundation
+    /// Models' turn in the lane: its model evicted the decoder's programs,
+    /// and the call ran them back.
+    pub reloads: u64,
+    pub last_reload_ms: Option<f64>,
+    pub since_last_reload: Option<Duration>,
     /// Times the KV state was replaced after a failed call.
     pub state_resets: u64,
 }

@@ -62,7 +62,14 @@ impl DecoderProbe for Monitor {
             warm_median_ms: h.warm_median_ms,
             last_stall_ms: h.last_stall_ms,
             since_last_stall: h.since_last_stall,
+            reloads: h.reloads,
+            last_reload_ms: h.last_reload_ms,
+            since_last_reload: h.since_last_reload,
             state_resets: h.state_resets,
         }
+    }
+
+    fn expect_reload(&self) {
+        self.0.expect_reload();
     }
 }

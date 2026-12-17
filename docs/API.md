@@ -592,7 +592,12 @@ with the reason: its decoder hung, and a restart recovers it; or
 `load_failed`, its last load's error in `load_error`, which the next request
 retries), its own `queue_depth` and the lane's (`lane_queue_depth`), loads,
 its decoder's calls, stalls (calls past
-five times the warm median: other work on the Neural Engine) and warm
+five times the warm median: other work on the Neural Engine), reloads
+(`reloads`, with the latest one's `last_reload_ms` and
+`since_last_reload_secs`: a first call after an `apple-fm` request's turn
+in the lane that took as long as a stall, because Foundation Models'
+model had evicted the decoder's programs and the call ran them back; these
+aren't counted as stalls) and warm
 median, and its Neural Engine share (`ane`: measured at its load, and
 estimated from its weights before); the ANE chat lane (`chat.lane`: the
 request running, those waiting, the resident open model, and the
