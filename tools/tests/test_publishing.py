@@ -510,6 +510,34 @@ class ModelCardTest(unittest.TestCase):
         self.assertNotIn("extra_gated_prompt", card)
         self.assertIn("## Checksums", card)
 
+    def test_a_tokenizer_json_that_differs_from_upstream_is_named(self):
+        changes = lambda model: next(l for l in model_card.render(model)[0].splitlines()
+                                     if l.startswith("| Changes in this repository"))
+        self.assertIn("`tokenizer.json` re-serialized", changes("nli-minilm2-l6-h768"))
+        self.assertIn("built by transformers from the upstream vocabulary", changes("nlptown-sentiment"))
+        self.assertNotIn("tokenizer.json", changes("bge-small-en-v1.5"))
+
+    def test_tokenizer_change_rules(self):
+        a, b = "a" * 64, "b" * 64
+        build = lambda sha: {"files": [{"sha256": sha, "paths": ["tokenizer.json"]},
+                                       {"sha256": "c" * 64, "paths": ["sub/tokenizer.json"]}]}
+        change = model_card.tokenizer_change
+        self.assertEqual(change("x", {}, [{"files": []}]), "")  # no tokenizer.json shipped
+        self.assertEqual(change("x", {"upstream_tokenizer": a}, [build(a)]), "")
+        self.assertIn("re-serialized",
+                      change("x", {"upstream_tokenizer": a, "tokenizer_change": "reserialized"}, [build(b)]))
+        self.assertIn("built by transformers",
+                      change("x", {"upstream_tokenizer": "none", "tokenizer_change": "generated"}, [build(b)]))
+        for m, builds in [({}, [build(a)]),                                                 # not recorded
+                          ({"upstream_tokenizer": "a" * 63}, [build(a)]),                   # not a sha256
+                          ({"upstream_tokenizer": a}, [build(b)]),                          # differs, no reason
+                          ({"upstream_tokenizer": a, "tokenizer_change": "generated"}, [build(b)]),
+                          ({"upstream_tokenizer": "none", "tokenizer_change": "reserialized"}, [build(b)]),
+                          ({"upstream_tokenizer": a, "tokenizer_change": "reserialized"}, [build(a)]),
+                          ({"upstream_tokenizer": a, "tokenizer_change": "reserialized"}, [build(a), build(b)])]:
+            with self.assertRaises(SystemExit, msg=(m, len(builds))):
+                change("x", m, builds)
+
     def test_front_matter_is_complete(self):
         card = model_card.render("bge-small-en-v1.5", build_ids=[BGE_COREML])[0]
         front = card.split("---\n")[1]
