@@ -41,7 +41,8 @@ SEED = 174
 ROW_ORDER = ["afm", "afm-prompt", "afm-required", "minicpm5-1b", "minicpm5-1b-guided", "minicpm5-1b-ref", "minicpm5-2b",
              "minicpm5-2b-torch", "minicpm5-2b-torch-guided", "lfm3-1.7b-nothink", "lfm3-1.7b-nothink-guided",
              "lfm3-1.7b-think", "lfm3-1.7b-think-guided", "lfm3-1.7b-think-512",
-             "aion-1.0-2.3b", "aion-1.0-2.3b-guided", "smollm3-3b", "k2-horizon-0.9b-nothink", "k2-horizon-0.9b-low", "k2-horizon-0.9b-high", "smollm2-360m"]
+             "aion-1.0-2.3b", "aion-1.0-2.3b-guided", "nanbeige4.3-3b-nothink", "nanbeige4.3-3b-nothink-guided",
+             "nanbeige4.3-3b-think", "nanbeige4.3-3b-think-guided", "nanbeige4.3-3b-think-512", "smollm3-3b", "k2-horizon-0.9b-nothink", "k2-horizon-0.9b-low", "k2-horizon-0.9b-high", "smollm2-360m"]
 
 
 # ---------------------------------------------------------------- statistics
@@ -621,7 +622,9 @@ def latency(records: list[dict]) -> dict:
 
 GUIDED_PAIRS = [("afm", "afm-prompt"), ("afm-required", "afm-prompt"), ("minicpm5-1b-guided", "minicpm5-1b-ref"),
                 ("minicpm5-2b-torch-guided", "minicpm5-2b-torch"), ("lfm3-1.7b-nothink-guided", "lfm3-1.7b-nothink"),
-                ("lfm3-1.7b-think-guided", "lfm3-1.7b-think"), ("aion-1.0-2.3b-guided", "aion-1.0-2.3b")]
+                ("lfm3-1.7b-think-guided", "lfm3-1.7b-think"), ("aion-1.0-2.3b-guided", "aion-1.0-2.3b"),
+                ("nanbeige4.3-3b-nothink-guided", "nanbeige4.3-3b-nothink"),
+                ("nanbeige4.3-3b-think-guided", "nanbeige4.3-3b-think")]
 HEADLINE = {"titles": "rouge_l", "tags_vocab": "f1", "tags_free": "concept_recall",
             "extraction": "item_field_acc", "instructions": "all_checks"}
 # Rows measured against an open-model control: the control model with the same
@@ -630,7 +633,12 @@ HEADLINE = {"titles": "rouge_l", "tags_vocab": "f1", "tags_free": "concept_recal
 CONTROL_PAIRS = [("lfm3-1.7b-nothink", "minicpm5-2b-torch"), ("lfm3-1.7b-nothink-guided", "minicpm5-2b-torch-guided"),
                  ("lfm3-1.7b-think", "minicpm5-2b-torch"), ("lfm3-1.7b-think-guided", "minicpm5-2b-torch-guided"),
                  ("lfm3-1.7b-think-512", "minicpm5-2b-torch"), ("aion-1.0-2.3b", "minicpm5-2b-torch"),
-                 ("aion-1.0-2.3b-guided", "minicpm5-2b-torch-guided")]
+                 ("aion-1.0-2.3b-guided", "minicpm5-2b-torch-guided"),
+                 ("nanbeige4.3-3b-nothink", "minicpm5-2b-torch"),
+                 ("nanbeige4.3-3b-nothink-guided", "minicpm5-2b-torch-guided"),
+                 ("nanbeige4.3-3b-think", "minicpm5-2b-torch"),
+                 ("nanbeige4.3-3b-think-guided", "minicpm5-2b-torch-guided"),
+                 ("nanbeige4.3-3b-think-512", "minicpm5-2b-torch")]
 # The per-item metrics a control pair compares: every one the families keep
 # per item but the titles' embedding similarity, so the pairs don't depend on
 # an embedder.
