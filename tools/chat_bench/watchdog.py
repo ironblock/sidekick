@@ -80,7 +80,7 @@ def main() -> int:
     # Kill anything the row left behind in its group (a server it failed to stop).
     try:
         os.killpg(pgid, signal.SIGKILL)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):  # nothing left (macOS answers EPERM for an emptied group)
         pass
     summary = {"cmd": " ".join(os.path.basename(c) for c in cmd[:3]), "exit": p.returncode, "killed": reason,
                "wall_s": round(time.time() - t0, 1), "peak_group_rss_MB": round(peak_rss),
