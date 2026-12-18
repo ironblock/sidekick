@@ -172,6 +172,7 @@ apply to `fetch`'s and `warm`'s compiles too, written before the command:
 | `SIDEKICK_TIMEOUT_SECS` | `--request-timeout-secs`. |
 | `ORT_DYLIB_PATH` | The ONNX Runtime library, after the config's `onnx_runtime` ([below](#where-onnx-runtime-is-loaded-from)). |
 | `SIDEKICK_ONNX_AVX512` | `0` turns off ONNX Runtime's AVX-512 kernels on an Intel Mac whose CPU has them ([D42](DECISIONS.md#d42--avx-512-for-onnx-runtime-on-intel-macs)). |
+| `ORT_DISABLE_TELEMETRY` | sidekickd sets it to `1` at startup, unless it is set. ONNX Runtime builds from 1.29 on name it among their telemetry client's strings; what it does there hasn't been verified ([below](#where-onnx-runtime-is-loaded-from)). |
 | `RUST_LOG` | The log filter, in `tracing`'s syntax. Default: `sidekick=info,sidekickd=info,sidekick_server=info`. |
 
 launchd doesn't pass a shell's environment to a LaunchAgent: set these in
@@ -210,4 +211,8 @@ It never searches system paths. If none is there, or the library doesn't
 load, the onnx models are skipped with the reason and everything else
 serves; `/health`'s `onnx.runtime` says which library loaded, or why none
 did. A runtime of another minor version than the one sidekick is tested
-with ([INSTALL.md](INSTALL.md#onnx-runtime)) loads with a warning.
+with ([INSTALL.md](INSTALL.md#onnx-runtime)) loads with a warning. sidekick
+turns ONNX Runtime's telemetry off whichever runtime it loads, and sets
+`ORT_DISABLE_TELEMETRY`, but Microsoft's builds from 1.29 on carry a
+telemetry client that neither has been verified to silence; see D40's
+December 2026 amendment before pointing the daemon at one.

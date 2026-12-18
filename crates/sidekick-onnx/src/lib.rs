@@ -43,5 +43,23 @@ pub const PINNED_VERSION: &str = "1.23.2";
 #[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 pub const PINNED_VERSION: &str = "1.28.3";
 
+/// An environment variable Microsoft's ONNX Runtime builds from 1.29 on
+/// name among their telemetry client's strings (D40). Whether they read it,
+/// whether it turns the client off, and which values it takes haven't been
+/// verified.
+pub const DISABLE_TELEMETRY_ENV: &str = "ORT_DISABLE_TELEMETRY";
+
+/// Set [`DISABLE_TELEMETRY_ENV`] to `1` unless the environment already
+/// sets it, for a runtime that reads it at load or later (D40). sidekick
+/// also turns telemetry off through ort when it loads the runtime; this
+/// covers what a newer build may do before or apart from that. Setting the
+/// environment races with any thread that reads it, so call this first
+/// thing in `main`, before the process starts a thread.
+pub fn disable_telemetry_env() {
+    if std::env::var_os(DISABLE_TELEMETRY_ENV).is_none() {
+        std::env::set_var(DISABLE_TELEMETRY_ENV, "1");
+    }
+}
+
 /// Whether this build has ONNX Runtime (the `runtime` feature).
 pub const RUNTIME: bool = cfg!(feature = "runtime");

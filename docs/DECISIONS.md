@@ -2975,10 +2975,57 @@ release archives, which carry them unmodified, and checks both the archive
 and the library against pinned sha256s; its header records the upstream
 archives they came from. CI, source builds and later release archives get
 the runtime 0.17.0 ships, byte for byte, so no model's numbers move. That
-makes the v0.17.0 release a dependency of every later build: its assets
-must not be deleted or replaced (re-running its release job would replace
-them), and the pins fail closed if they are. A runtime with a maintained
-official source is a follow-up.
+made the v0.17.0 release a dependency of every later build, until the
+December 2026 amendment below gave each library a source of its own; its
+archives remain the last fallback for 1.28.3.
+
+**Amendment (December 2026): NuGet for Intel macOS, a mirror release for
+1.28.3, and no runtime past 1.28 from NuGet.** `tools/fetch_onnxruntime.sh`
+takes each pinned library from a source of its own and uses nothing that
+doesn't match its pinned sha256; how it checks downloads and an install
+already in place, and what it does on a mismatch, is in its header (#232).
+The libraries are unchanged, so builds are byte-identical to 0.17.x.
+- **Intel macOS (1.23.2) comes from NuGet.** Microsoft's
+  `Microsoft.ML.OnnxRuntime` 1.23.2 package on nuget.org, where a published
+  version can't change, carries an `osx-x64` library byte-identical to the
+  one pinned above (`8c9c78de…4c054`), with Microsoft's Developer ID
+  signature. Its `LICENSE` and `ThirdPartyNotices.txt` are the package's,
+  whose text differs from the archive's.
+- **Apple silicon and Linux stay on 1.28.3**, which NuGet doesn't carry.
+  Their source is sidekick's mirror release, `onnxruntime-mirror-1`:
+  Microsoft's `onnxruntime-osx-arm64-1.28.3.tgz` itself (sha256
+  `c436bd9f…0a1d32`), and for Linux, whose archives sidekick kept no copy
+  of, the library, `LICENSE` and `ThirdPartyNotices.txt` as v0.17.0's
+  archives carry them, unmodified. The same release holds NuGet's 1.23.2
+  package as Intel's fallback. It is published as an immutable release, so
+  its assets can't be replaced; `tools/make_onnxruntime_mirror.sh` builds
+  them from nuget.org, Microsoft's archive and v0.17.0's archives, checked
+  against the script's pins, and has the publishing steps. If the mirror
+  fails, 1.28.3 comes from v0.17.0's archives, as before.
+- **Why not a later runtime from NuGet.** NuGet's builds from 1.29.0 on
+  (1.29.0, 1.30.0, 1.31.1 and 1.32.0 were checked) carry Microsoft's 1DS
+  telemetry client in their macOS and Linux libraries, which posts to
+  `mobile.events.data.microsoft.com`, and ort calls `EnableTelemetryEvents`
+  unless told otherwise. Loaded by sidekick on an M1 Max, 1.32.0 kept a
+  device id and a queue of events under `~/Library/Application
+  Support/Microsoft/DeveloperTools/.onnxruntime/`: the Mac's model, OS,
+  CPU, memory, network type and the process name. Test runs and CI on
+  1.32.0 sent such events before this was found. 1.32.0 also ran part of
+  EmbeddingGemma-300m's graph on the CoreML execution provider, which
+  sidekick never registers, and the prediction failed there. NuGet's
+  newest build without the client, 1.28.0, would be a downgrade from
+  1.28.3. 1.23.2 and 1.28.3 contain no telemetry client.
+- **sidekick turns ONNX Runtime's telemetry off** (`with_telemetry(false)`,
+  ONNX Runtime's `DisableTelemetryEvents`) for whatever runtime it loads,
+  including one named by `onnx_runtime` or `ORT_DYLIB_PATH`. Those builds
+  also name an `ORT_DISABLE_TELEMETRY` environment variable among their
+  telemetry client's strings, so sidekickd sets it to `1`, unless it is
+  already set, before it starts any thread. Whether either keeps a 1.29 or
+  later build from recording or sending anything hasn't been verified, so
+  pointing sidekick at one isn't recommended.
+- A new set of pins gets a new mirror tag, and the old release stays for
+  the builds that name it. The pins are in the fetch script's
+  per-platform `case` block, and where each came from is in its header.
 
 ## D41 — The nli format: NLI cross-encoders as zero-shot classifiers
 A natural-language-inference cross-encoder reads a (premise, hypothesis)
