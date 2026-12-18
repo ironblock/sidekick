@@ -2966,9 +2966,9 @@ archives remain the last fallback for 1.28.3.
 
 **Amendment (December 2026): NuGet for Intel macOS, a mirror release for
 1.28.3, and no runtime past 1.28 from NuGet.** `tools/fetch_onnxruntime.sh`
-takes each pinned library from a source of its own, and checks every
-download against its pinned sha256 before using it, and the library,
-`LICENSE` and `ThirdPartyNotices.txt` on every run; a mismatch fails (#232).
+takes each pinned library from a source of its own and uses nothing that
+doesn't match its pinned sha256; how it checks downloads and an install
+already in place, and what it does on a mismatch, is in its header (#232).
 The libraries are unchanged, so builds are byte-identical to 0.17.x.
 - **Intel macOS (1.23.2) comes from NuGet.** Microsoft's
   `Microsoft.ML.OnnxRuntime` 1.23.2 package on nuget.org, where a published

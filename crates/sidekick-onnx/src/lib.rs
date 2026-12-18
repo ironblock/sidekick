@@ -44,8 +44,9 @@ pub const PINNED_VERSION: &str = "1.23.2";
 pub const PINNED_VERSION: &str = "1.28.3";
 
 /// An environment variable Microsoft's ONNX Runtime builds from 1.29 on
-/// read, named among their telemetry client's strings (D40). That it turns
-/// the client off, and which values it takes, hasn't been verified.
+/// name among their telemetry client's strings (D40). Whether they read it,
+/// whether it turns the client off, and which values it takes haven't been
+/// verified.
 pub const DISABLE_TELEMETRY_ENV: &str = "ORT_DISABLE_TELEMETRY";
 
 /// Set [`DISABLE_TELEMETRY_ENV`] to `1` unless the environment already

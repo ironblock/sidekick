@@ -56,7 +56,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 none=file:///nonexistent
 # A file:// URL for absolute path $1, with the characters a URL gives
-# meaning to (%, space, #, ?) percent-encoded; curl decodes them.
+# meaning to (%, space, #, ?) percent-encoded; curl decodes them. The fetch
+# script runs curl with --globoff, so [ ] { } need no encoding.
 file_url() {
     printf 'file://%s' "$(printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/#/%23/g' -e 's/?/%3F/g')"
 }

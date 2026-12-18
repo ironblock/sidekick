@@ -172,7 +172,7 @@ apply to `fetch`'s and `warm`'s compiles too, written before the command:
 | `SIDEKICK_TIMEOUT_SECS` | `--request-timeout-secs`. |
 | `ORT_DYLIB_PATH` | The ONNX Runtime library, after the config's `onnx_runtime` ([below](#where-onnx-runtime-is-loaded-from)). |
 | `SIDEKICK_ONNX_AVX512` | `0` turns off ONNX Runtime's AVX-512 kernels on an Intel Mac whose CPU has them ([D42](DECISIONS.md#d42--avx-512-for-onnx-runtime-on-intel-macs)). |
-| `ORT_DISABLE_TELEMETRY` | sidekickd sets it to `1` at startup, unless it is set, for ONNX Runtime builds from 1.29 on, which read it ([below](#where-onnx-runtime-is-loaded-from)). |
+| `ORT_DISABLE_TELEMETRY` | sidekickd sets it to `1` at startup, unless it is set. ONNX Runtime builds from 1.29 on name it among their telemetry client's strings; what it does there hasn't been verified ([below](#where-onnx-runtime-is-loaded-from)). |
 | `RUST_LOG` | The log filter, in `tracing`'s syntax. Default: `sidekick=info,sidekickd=info,sidekick_server=info`. |
 
 launchd doesn't pass a shell's environment to a LaunchAgent: set these in

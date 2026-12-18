@@ -43,8 +43,9 @@
 # Every download is checked against its pinned sha256 before it is used or
 # opened, and the extracted library, LICENSE and ThirdPartyNotices.txt
 # against theirs before they are moved into place. On every run, a folder
-# already in place is checked the same way, and fetched again if any file
-# doesn't match: nothing unverified is used. The libraries are the ones
+# already in place is checked the same way and, if any file is missing or
+# doesn't match, fetched again; it is replaced only by a copy that passes,
+# and kept if none can be fetched. Nothing unverified is used. The libraries are the ones
 # sidekick 0.17.0 ships, byte for byte.
 # The package's pin was computed from the nuget.org download and agrees with
 # the SHA512 nuget.org's catalog publishes for it; the v0.17.0 archives'
@@ -106,24 +107,32 @@ nuget_url=${SIDEKICK_ORT_NUGET_URL:-https://api.nuget.org/v3-flatcontainer}
 mirror_url=${SIDEKICK_ORT_MIRROR_URL:-https://github.com/ironblock/sidekick/releases/download/$MIRROR_TAG}
 archive_url=${SIDEKICK_ORT_ARCHIVE_URL:-https://github.com/ironblock/sidekick/releases/download/v0.17.0}
 
-sha256() {
-    if command -v sha256sum >/dev/null; then
-        sha256sum "$1" | cut -d' ' -f1
-    else
-        shasum -a 256 "$1" | cut -d' ' -f1
-    fi
-}
+# The sha256 of file $1; fails if the file can't be hashed. Without a
+# sha256 tool nothing can be checked, so that fails here, up front.
+if command -v sha256sum >/dev/null 2>&1; then
+    sha256() { out=$(sha256sum "$1") && printf '%s\n' "${out%% *}"; }
+elif command -v shasum >/dev/null 2>&1; then
+    sha256() { out=$(shasum -a 256 "$1") && printf '%s\n' "${out%% *}"; }
+else
+    echo "fetch_onnxruntime.sh needs sha256sum or shasum to check what it fetches" >&2
+    exit 1
+fi
 
 # Print each of the library, LICENSE and ThirdPartyNotices.txt under $1
-# (a folder laid out as $name) that is missing or doesn't match its pin;
-# fail if any is.
+# (a folder laid out as $name) that is missing, can't be read or doesn't
+# match its pin; fail if any is.
 mismatches() {
     bad=0
     for f in "lib/$lib $lib_sha" "LICENSE $lic_sha" "ThirdPartyNotices.txt $tpn_sha"; do
         file=$1/${f% *} want=${f#* }
-        got=$(sha256 "$file" 2>/dev/null || true)
-        if [ "$got" != "$want" ]; then
-            echo "$file: sha256 ${got:-(missing)}, expected $want" >&2
+        if [ ! -f "$file" ]; then
+            echo "$file: missing" >&2
+            bad=1
+        elif ! got=$(sha256 "$file"); then
+            echo "$file: can't be read" >&2
+            bad=1
+        elif [ "$got" != "$want" ]; then
+            echo "$file: sha256 $got, expected $want" >&2
             bad=1
         fi
     done
@@ -137,7 +146,8 @@ fetch_verified() {
         return 0
     fi
     rm -f "$2" "$2.part"
-    if ! curl -fsSL --retry 3 -o "$2.part" "$1"; then
+    # --globoff: a URL is fetched as written, [ ] and { } included.
+    if ! curl -fsSL --globoff --retry 3 -o "$2.part" "$1"; then
         echo "can't download $1" >&2
         rm -f "$2.part"
         return 1
@@ -185,33 +195,38 @@ fresh() {
     mkdir -p "$tmp/$name/lib"
 }
 
+path() { echo "$(cd -P -- "$dest/$name/lib" >/dev/null && pwd)/$lib"; }
+
 mkdir -p "$dest"
-# Fetch and check beside, then move into place, so an interrupted or failed
-# run never leaves a folder that looks finished, and remove the working
-# folder however the script exits. Two runs into the same <dest dir> at once
+if [ -d "$dest/$name" ]; then
+    if mismatches "$dest/$name"; then
+        path
+        exit 0
+    fi
+    echo "$dest/$name doesn't match its pins; fetching it again (it stays until a copy that matches replaces it)" >&2
+fi
+# Fetch and check beside, then replace any folder in place only with a copy
+# that passes, so a failed or interrupted run never leaves a folder that
+# looks finished, nor removes one it couldn't replace. The working folder
+# goes however the script exits. Two runs into the same <dest dir> at once
 # share it and can collide; run one at a time.
 tmp=$dest/.$name.tmp
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-if [ -d "$dest/$name" ] && ! mismatches "$dest/$name"; then
-    echo "$dest/$name doesn't match its pins; fetching it again" >&2
-    rm -rf "$dest/$name"
-fi
-if [ ! -d "$dest/$name" ]; then
-    fresh
-    if [ "$VERSION" = 1.23.2 ]; then
-        if ! from_nuget "$nuget_url/microsoft.ml.onnxruntime/$VERSION"; then
-            echo "NuGet failed; trying sidekick's mirror release ($MIRROR_TAG)" >&2
-            fresh
-            from_nuget "$mirror_url" || exit 1
-        fi
-    elif ! from_mirror_1283; then
-        echo "sidekick's mirror release ($MIRROR_TAG) failed; trying sidekick v0.17.0's archive" >&2
+fresh
+if [ "$VERSION" = 1.23.2 ]; then
+    if ! from_nuget "$nuget_url/microsoft.ml.onnxruntime/$VERSION"; then
+        echo "NuGet failed; trying sidekick's mirror release ($MIRROR_TAG)" >&2
         fresh
-        from_v0170 || exit 1
+        from_nuget "$mirror_url" || exit 1
     fi
-    mismatches "$tmp/$name" || exit 1
-    chmod 755 "$tmp/$name/lib/$lib"
-    mv "$tmp/$name" "$dest/$name"
+elif ! from_mirror_1283; then
+    echo "sidekick's mirror release ($MIRROR_TAG) failed; trying sidekick v0.17.0's archive" >&2
+    fresh
+    from_v0170 || exit 1
 fi
-echo "$(cd -P -- "$dest/$name/lib" >/dev/null && pwd)/$lib"
+mismatches "$tmp/$name" || exit 1
+chmod 755 "$tmp/$name/lib/$lib"
+rm -rf "$dest/$name"
+mv "$tmp/$name" "$dest/$name"
+path
