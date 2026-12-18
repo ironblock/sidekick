@@ -7285,6 +7285,1969 @@
     }
    }
   },
+  "nanbeige4.3-3b-nothink-guided": {
+   "label": "Nanbeige4.3-3B, thinking off, guided JSON (llguidance)",
+   "server": "serve_ref",
+   "json": "guided",
+   "model": {
+    "repo": "Nanbeige/Nanbeige4.3-3B",
+    "revision": "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12",
+    "load_s": 21.2
+   },
+   "stack": {
+    "server": "tools/chat_bench/serve_ref.py",
+    "backend": "torch",
+    "greedy": "argmax",
+    "torch": "2.14.1",
+    "transformers": "5.20.2",
+    "device": "mps",
+    "dtype": "bfloat16",
+    "llguidance": "1.9.1"
+   },
+   "machine": {
+    "macos": "27.0",
+    "macos_build": "26A428",
+    "chip": "Apple M1 Max",
+    "memory_gb": 32,
+    "arch": "arm64"
+   },
+   "started": "2026-12-17T10:33:48",
+   "requests": 160,
+   "chat_template_args": {
+    "enable_thinking": false
+   },
+   "reasoning_budget": null,
+   "prefill": null,
+   "scores": {
+    "tags_vocab": {
+     "f1": {
+      "value": 0.8137,
+      "lo": 0.7675,
+      "hi": 0.8604,
+      "n": 80
+     },
+     "precision": {
+      "value": 0.7562,
+      "lo": 0.6958,
+      "hi": 0.8167,
+      "n": 80
+     },
+     "recall": {
+      "value": 0.9479,
+      "lo": 0.9146,
+      "hi": 0.9771,
+      "n": 80
+     },
+     "top1": {
+      "value": 0.975,
+      "lo": 0.9375,
+      "hi": 1.0,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "off_vocab_rate": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 165
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 1.007,
+      "ttft_p90_s": 1.146,
+      "ttft_content_median_s": 1.007,
+      "ttft_content_p90_s": 1.146,
+      "output_tok_s_median": 6.0,
+      "total_median_s": 1.895,
+      "total_p90_s": 2.394,
+      "output_tokens_mean": 11.6,
+      "reasoning_tokens_mean": null,
+      "decode_tok_s_median": 11.9,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.8137,
+      "lo": 0.7675,
+      "hi": 0.8604,
+      "n": 80
+     }
+    },
+    "extraction": {
+     "field_acc": {
+      "value": 0.9657,
+      "lo": 0.9489,
+      "hi": 0.9808,
+      "n": 413
+     },
+     "item_field_acc": {
+      "value": 0.957,
+      "lo": 0.934,
+      "hi": 0.9769,
+      "n": 80
+     },
+     "absent_ok": {
+      "value": 0.7013,
+      "lo": 0.5753,
+      "hi": 0.8104,
+      "n": 77
+     },
+     "exact": {
+      "value": 0.65,
+      "lo": 0.5375,
+      "hi": 0.75,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "extra_keys": {
+      "value": 0.025,
+      "lo": 0.0,
+      "hi": 0.0625,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "refusal": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "length_cut": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 1.042,
+      "ttft_p90_s": 1.256,
+      "ttft_content_median_s": 1.042,
+      "ttft_content_p90_s": 1.256,
+      "output_tok_s_median": 9.8,
+      "total_median_s": 7.406,
+      "total_p90_s": 9.112,
+      "output_tokens_mean": 73.5,
+      "reasoning_tokens_mean": null,
+      "decode_tok_s_median": 11.3,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.957,
+      "lo": 0.934,
+      "hi": 0.9769,
+      "n": 80
+     }
+    }
+   }
+  },
+  "nanbeige4.3-3b-nothink": {
+   "label": "Nanbeige4.3-3B, thinking off",
+   "server": "serve_ref",
+   "json": "prompt",
+   "model": {
+    "repo": "Nanbeige/Nanbeige4.3-3B",
+    "revision": "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12",
+    "load_s": 12.1
+   },
+   "stack": {
+    "server": "tools/chat_bench/serve_ref.py",
+    "backend": "torch",
+    "greedy": "argmax",
+    "torch": "2.14.1",
+    "transformers": "5.20.2",
+    "device": "mps",
+    "dtype": "bfloat16"
+   },
+   "machine": {
+    "macos": "27.0",
+    "macos_build": "26A428",
+    "chip": "Apple M1 Max",
+    "memory_gb": 32,
+    "arch": "arm64"
+   },
+   "started": "2026-12-17T10:20:33",
+   "requests": 400,
+   "chat_template_args": {
+    "enable_thinking": false
+   },
+   "reasoning_budget": null,
+   "prefill": null,
+   "scores": {
+    "titles": {
+     "format_ok": {
+      "value": 0.5625,
+      "lo": 0.45,
+      "hi": 0.6625,
+      "n": 80
+     },
+     "len_ok": {
+      "value": 0.5625,
+      "lo": 0.45,
+      "hi": 0.6625,
+      "n": 80
+     },
+     "rouge_l": {
+      "value": 0.4641,
+      "lo": 0.4303,
+      "hi": 0.4986,
+      "n": 80
+     },
+     "emb_sim": {
+      "value": 0.8672,
+      "lo": 0.8546,
+      "hi": 0.8787,
+      "n": 80
+     },
+     "fmt_nonempty": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_single_line": {
+      "value": 0.725,
+      "lo": 0.625,
+      "hi": 0.8125,
+      "n": 80
+     },
+     "fmt_max_words": {
+      "value": 0.5625,
+      "lo": 0.45,
+      "hi": 0.6625,
+      "n": 80
+     },
+     "fmt_no_quotes": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_prefix": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_trailing_punct": {
+      "value": 0.9875,
+      "lo": 0.9625,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_markdown": {
+      "value": 0.7625,
+      "lo": 0.6625,
+      "hi": 0.85,
+      "n": 80
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.847,
+      "ttft_p90_s": 1.216,
+      "ttft_content_median_s": 0.847,
+      "ttft_content_p90_s": 1.216,
+      "output_tok_s_median": 5.7,
+      "total_median_s": 1.621,
+      "total_p90_s": 3.182,
+      "output_tokens_mean": 13.7,
+      "reasoning_tokens_mean": null,
+      "decode_tok_s_median": 12.0,
+      "length_cut_rate": 0.225
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.4641,
+      "lo": 0.4303,
+      "hi": 0.4986,
+      "n": 80
+     }
+    },
+    "tags_vocab": {
+     "f1": {
+      "value": 0.82,
+      "lo": 0.7742,
+      "hi": 0.865,
+      "n": 80
+     },
+     "precision": {
+      "value": 0.7667,
+      "lo": 0.7063,
+      "hi": 0.825,
+      "n": 80
+     },
+     "recall": {
+      "value": 0.9417,
+      "lo": 0.9062,
+      "hi": 0.9729,
+      "n": 80
+     },
+     "top1": {
+      "value": 0.975,
+      "lo": 0.9375,
+      "hi": 1.0,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 0.95,
+      "lo": 0.9,
+      "hi": 0.9875,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "off_vocab_rate": {
+      "value": 0.0359,
+      "lo": 0.006,
+      "hi": 0.0751,
+      "n": 167
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 1.003,
+      "ttft_p90_s": 1.133,
+      "ttft_content_median_s": 1.003,
+      "ttft_content_p90_s": 1.133,
+      "output_tok_s_median": 6.2,
+      "total_median_s": 1.905,
+      "total_p90_s": 2.342,
+      "output_tokens_mean": 11.7,
+      "reasoning_tokens_mean": null,
+      "decode_tok_s_median": 12.0,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.82,
+      "lo": 0.7742,
+      "hi": 0.865,
+      "n": 80
+     }
+    },
+    "tags_free": {
+     "concept_recall": {
+      "value": 0.5794,
+      "lo": 0.535,
+      "hi": 0.6213,
+      "n": 80
+     },
+     "format_ok": {
+      "value": 0.7375,
+      "lo": 0.6375,
+      "hi": 0.825,
+      "n": 80
+     },
+     "on_gold_precision": {
+      "value": 0.578,
+      "lo": 0.5327,
+      "hi": 0.6244,
+      "n": 391
+     },
+     "grounded_rate": {
+      "value": 0.8107,
+      "lo": 0.7621,
+      "hi": 0.8557,
+      "n": 391
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.778,
+      "ttft_p90_s": 0.855,
+      "ttft_content_median_s": 0.778,
+      "ttft_content_p90_s": 0.855,
+      "output_tok_s_median": 7.3,
+      "total_median_s": 1.842,
+      "total_p90_s": 2.208,
+      "output_tokens_mean": 13.7,
+      "reasoning_tokens_mean": null,
+      "decode_tok_s_median": 11.8,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.5794,
+      "lo": 0.535,
+      "hi": 0.6213,
+      "n": 80
+     }
+    },
+    "extraction": {
+     "field_acc": {
+      "value": 0.9706,
+      "lo": 0.9546,
+      "hi": 0.9854,
+      "n": 413
+     },
+     "item_field_acc": {
+      "value": 0.9648,
+      "lo": 0.9433,
+      "hi": 0.9832,
+      "n": 80
+     },
+     "absent_ok": {
+      "value": 0.8052,
+      "lo": 0.6935,
+      "hi": 0.9012,
+      "n": 77
+     },
+     "exact": {
+      "value": 0.7375,
+      "lo": 0.6375,
+      "hi": 0.8375,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 0.9,
+      "lo": 0.8375,
+      "hi": 0.9625,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 0.6125,
+      "lo": 0.5,
+      "hi": 0.7125,
+      "n": 80
+     },
+     "extra_keys": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "refusal": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "length_cut": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 1.031,
+      "ttft_p90_s": 1.249,
+      "ttft_content_median_s": 1.031,
+      "ttft_content_p90_s": 1.249,
+      "output_tok_s_median": 10.6,
+      "total_median_s": 7.092,
+      "total_p90_s": 9.916,
+      "output_tokens_mean": 76.5,
+      "reasoning_tokens_mean": null,
+      "decode_tok_s_median": 12.4,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.9648,
+      "lo": 0.9433,
+      "hi": 0.9832,
+      "n": 80
+     }
+    },
+    "instructions": {
+     "all_checks": {
+      "value": 0.7,
+      "lo": 0.6,
+      "hi": 0.8,
+      "n": 80
+     },
+     "check_rate": {
+      "value": 0.7368,
+      "lo": 0.6444,
+      "hi": 0.8192,
+      "n": 95
+     },
+     "answer_acc": {
+      "value": 0.931,
+      "lo": 0.8276,
+      "hi": 1.0,
+      "n": 29
+     },
+     "by_check": {
+      "answer_only": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 17
+      },
+      "answer_only_number": {
+       "value": 0.875,
+       "lo": 0.625,
+       "hi": 1.0,
+       "n": 8
+      },
+      "bullet_count": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 7
+      },
+      "ends_with": {
+       "value": 0.6667,
+       "lo": 0.0,
+       "hi": 1.0,
+       "n": 3
+      },
+      "forbidden_words": {
+       "value": 0.0,
+       "lo": 0.0,
+       "hi": 0.0,
+       "n": 4
+      },
+      "language": {
+       "value": 0.9444,
+       "lo": 0.8333,
+       "hi": 1.0,
+       "n": 18
+      },
+      "lowercase": {
+       "value": 0.75,
+       "lo": 0.25,
+       "hi": 1.0,
+       "n": 4
+      },
+      "max_chars": {
+       "value": 0.3333,
+       "lo": 0.0,
+       "hi": 1.0,
+       "n": 3
+      },
+      "max_sentences": {
+       "value": 0.375,
+       "lo": 0.125,
+       "hi": 0.75,
+       "n": 8
+      },
+      "max_words": {
+       "value": 0.4,
+       "lo": 0.1333,
+       "hi": 0.6667,
+       "n": 15
+      },
+      "single_line": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 4
+      },
+      "starts_with": {
+       "value": 0.75,
+       "lo": 0.25,
+       "hi": 1.0,
+       "n": 4
+      }
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.414,
+      "ttft_p90_s": 0.641,
+      "ttft_content_median_s": 0.414,
+      "ttft_content_p90_s": 0.641,
+      "output_tok_s_median": 10.6,
+      "total_median_s": 4.279,
+      "total_p90_s": 20.091,
+      "output_tokens_mean": 80.3,
+      "reasoning_tokens_mean": null,
+      "decode_tok_s_median": 11.9,
+      "length_cut_rate": 0.1125
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.7,
+      "lo": 0.6,
+      "hi": 0.8,
+      "n": 80
+     }
+    }
+   }
+  },
+  "nanbeige4.3-3b-think-512": {
+   "label": "Nanbeige4.3-3B, thinking capped at 512 tokens",
+   "server": "serve_ref",
+   "json": "prompt",
+   "model": {
+    "repo": "Nanbeige/Nanbeige4.3-3B",
+    "revision": "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12",
+    "load_s": 16.1
+   },
+   "stack": {
+    "server": "tools/chat_bench/serve_ref.py",
+    "backend": "torch",
+    "greedy": "argmax",
+    "torch": "2.14.1",
+    "transformers": "5.20.2",
+    "device": "mps",
+    "dtype": "bfloat16"
+   },
+   "machine": {
+    "macos": "27.0",
+    "macos_build": "26A428",
+    "chip": "Apple M1 Max",
+    "memory_gb": 32,
+    "arch": "arm64"
+   },
+   "started": "2026-12-17T13:36:39",
+   "requests": 400,
+   "chat_template_args": null,
+   "reasoning_budget": 512,
+   "prefill": null,
+   "scores": {
+    "titles": {
+     "format_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "len_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "rouge_l": {
+      "value": 0.4511,
+      "lo": 0.4229,
+      "hi": 0.4801,
+      "n": 80
+     },
+     "emb_sim": {
+      "value": 0.8578,
+      "lo": 0.847,
+      "hi": 0.8681,
+      "n": 80
+     },
+     "fmt_nonempty": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_single_line": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_max_words": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_quotes": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_prefix": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_trailing_punct": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_markdown": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.845,
+      "ttft_p90_s": 1.199,
+      "ttft_content_median_s": 21.903,
+      "ttft_content_p90_s": 40.067,
+      "output_tok_s_median": 11.5,
+      "total_median_s": 22.591,
+      "total_p90_s": 40.535,
+      "output_tokens_mean": 293.8,
+      "reasoning_tokens_mean": 285.0,
+      "decode_tok_s_median": 12.0,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.4511,
+      "lo": 0.4229,
+      "hi": 0.4801,
+      "n": 80
+     }
+    },
+    "tags_vocab": {
+     "f1": {
+      "value": 0.9029,
+      "lo": 0.8633,
+      "hi": 0.9363,
+      "n": 80
+     },
+     "precision": {
+      "value": 0.9125,
+      "lo": 0.8667,
+      "hi": 0.9521,
+      "n": 80
+     },
+     "recall": {
+      "value": 0.9354,
+      "lo": 0.8958,
+      "hi": 0.9688,
+      "n": 80
+     },
+     "top1": {
+      "value": 0.9875,
+      "lo": 0.9625,
+      "hi": 1.0,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "off_vocab_rate": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 129
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.998,
+      "ttft_p90_s": 1.103,
+      "ttft_content_median_s": 20.873,
+      "ttft_content_p90_s": 39.297,
+      "output_tok_s_median": 12.9,
+      "total_median_s": 21.699,
+      "total_p90_s": 40.242,
+      "output_tokens_mean": 302,
+      "reasoning_tokens_mean": 290.3,
+      "decode_tok_s_median": 13.4,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.9029,
+      "lo": 0.8633,
+      "hi": 0.9363,
+      "n": 80
+     }
+    },
+    "tags_free": {
+     "concept_recall": {
+      "value": 0.6594,
+      "lo": 0.615,
+      "hi": 0.7006,
+      "n": 80
+     },
+     "format_ok": {
+      "value": 0.8625,
+      "lo": 0.7875,
+      "hi": 0.9375,
+      "n": 80
+     },
+     "on_gold_precision": {
+      "value": 0.6589,
+      "lo": 0.6146,
+      "hi": 0.7005,
+      "n": 387
+     },
+     "grounded_rate": {
+      "value": 0.8475,
+      "lo": 0.8078,
+      "hi": 0.8857,
+      "n": 387
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.75,
+      "ttft_p90_s": 0.813,
+      "ttft_content_median_s": 28.5,
+      "ttft_content_p90_s": 38.199,
+      "output_tok_s_median": 13.2,
+      "total_median_s": 29.501,
+      "total_p90_s": 39.765,
+      "output_tokens_mean": 392.6,
+      "reasoning_tokens_mean": 374.1,
+      "decode_tok_s_median": 13.5,
+      "length_cut_rate": 0.025
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.6594,
+      "lo": 0.615,
+      "hi": 0.7006,
+      "n": 80
+     }
+    },
+    "extraction": {
+     "field_acc": {
+      "value": 0.9709,
+      "lo": 0.9532,
+      "hi": 0.9857,
+      "n": 413
+     },
+     "item_field_acc": {
+      "value": 0.9683,
+      "lo": 0.9451,
+      "hi": 0.987,
+      "n": 80
+     },
+     "absent_ok": {
+      "value": 0.961,
+      "lo": 0.8936,
+      "hi": 1.0,
+      "n": 77
+     },
+     "exact": {
+      "value": 0.85,
+      "lo": 0.775,
+      "hi": 0.925,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 0.925,
+      "lo": 0.8625,
+      "hi": 0.975,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 0.85,
+      "lo": 0.7625,
+      "hi": 0.9125,
+      "n": 80
+     },
+     "extra_keys": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "refusal": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "length_cut": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.993,
+      "ttft_p90_s": 1.223,
+      "ttft_content_median_s": 33.274,
+      "ttft_content_p90_s": 40.196,
+      "output_tok_s_median": 12.9,
+      "total_median_s": 37.742,
+      "total_p90_s": 47.406,
+      "output_tokens_mean": 463.8,
+      "reasoning_tokens_mean": 401.5,
+      "decode_tok_s_median": 13.3,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.9683,
+      "lo": 0.9451,
+      "hi": 0.987,
+      "n": 80
+     }
+    },
+    "instructions": {
+     "all_checks": {
+      "value": 0.9,
+      "lo": 0.8375,
+      "hi": 0.9625,
+      "n": 80
+     },
+     "check_rate": {
+      "value": 0.9053,
+      "lo": 0.8387,
+      "hi": 0.9659,
+      "n": 95
+     },
+     "answer_acc": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 29
+     },
+     "by_check": {
+      "answer_only": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 17
+      },
+      "answer_only_number": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 8
+      },
+      "bullet_count": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 7
+      },
+      "ends_with": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 3
+      },
+      "forbidden_words": {
+       "value": 0.5,
+       "lo": 0.0,
+       "hi": 1.0,
+       "n": 4
+      },
+      "language": {
+       "value": 0.9444,
+       "lo": 0.8333,
+       "hi": 1.0,
+       "n": 18
+      },
+      "lowercase": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 4
+      },
+      "max_chars": {
+       "value": 0.6667,
+       "lo": 0.0,
+       "hi": 1.0,
+       "n": 3
+      },
+      "max_sentences": {
+       "value": 0.875,
+       "lo": 0.625,
+       "hi": 1.0,
+       "n": 8
+      },
+      "max_words": {
+       "value": 0.7333,
+       "lo": 0.5333,
+       "hi": 0.9333,
+       "n": 15
+      },
+      "single_line": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 4
+      },
+      "starts_with": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 4
+      }
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.384,
+      "ttft_p90_s": 0.604,
+      "ttft_content_median_s": 20.498,
+      "ttft_content_p90_s": 37.772,
+      "output_tok_s_median": 13.4,
+      "total_median_s": 22.517,
+      "total_p90_s": 42.739,
+      "output_tokens_mean": 300.8,
+      "reasoning_tokens_mean": 257.6,
+      "decode_tok_s_median": 13.7,
+      "length_cut_rate": 0.025
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.9,
+      "lo": 0.8375,
+      "hi": 0.9625,
+      "n": 80
+     }
+    }
+   }
+  },
+  "nanbeige4.3-3b-think-guided": {
+   "label": "Nanbeige4.3-3B, thinking on, guided JSON (llguidance)",
+   "server": "serve_ref",
+   "json": "guided",
+   "model": {
+    "repo": "Nanbeige/Nanbeige4.3-3B",
+    "revision": "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12",
+    "load_s": 14.1
+   },
+   "stack": {
+    "server": "tools/chat_bench/serve_ref.py",
+    "backend": "torch",
+    "greedy": "argmax",
+    "torch": "2.14.1",
+    "transformers": "5.20.2",
+    "device": "mps",
+    "dtype": "bfloat16",
+    "llguidance": "1.9.1"
+   },
+   "machine": {
+    "macos": "27.0",
+    "macos_build": "26A428",
+    "chip": "Apple M1 Max",
+    "memory_gb": 32,
+    "arch": "arm64"
+   },
+   "started": "2026-12-18T04:50:05",
+   "requests": 160,
+   "chat_template_args": null,
+   "reasoning_budget": null,
+   "prefill": null,
+   "scores": {
+    "tags_vocab": {
+     "f1": {
+      "value": 0.905,
+      "lo": 0.8683,
+      "hi": 0.9367,
+      "n": 80
+     },
+     "precision": {
+      "value": 0.9208,
+      "lo": 0.8771,
+      "hi": 0.9563,
+      "n": 80
+     },
+     "recall": {
+      "value": 0.9292,
+      "lo": 0.8896,
+      "hi": 0.9626,
+      "n": 80
+     },
+     "top1": {
+      "value": 0.9875,
+      "lo": 0.9625,
+      "hi": 1.0,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "off_vocab_rate": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 126
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.993,
+      "ttft_p90_s": 1.104,
+      "ttft_content_median_s": 20.584,
+      "ttft_content_p90_s": 39.429,
+      "output_tok_s_median": 13.0,
+      "total_median_s": 21.34,
+      "total_p90_s": 40.03,
+      "output_tokens_mean": 330.6,
+      "reasoning_tokens_mean": 320.8,
+      "decode_tok_s_median": 13.6,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.905,
+      "lo": 0.8683,
+      "hi": 0.9367,
+      "n": 80
+     }
+    },
+    "extraction": {
+     "field_acc": {
+      "value": 0.8959,
+      "lo": 0.8232,
+      "hi": 0.9548,
+      "n": 413
+     },
+     "item_field_acc": {
+      "value": 0.8885,
+      "lo": 0.8187,
+      "hi": 0.9479,
+      "n": 80
+     },
+     "absent_ok": {
+      "value": 0.9688,
+      "lo": 0.9219,
+      "hi": 1.0,
+      "n": 64
+     },
+     "exact": {
+      "value": 0.8125,
+      "lo": 0.725,
+      "hi": 0.8875,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 0.9125,
+      "lo": 0.8375,
+      "hi": 0.975,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 0.9125,
+      "lo": 0.8375,
+      "hi": 0.975,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 0.9125,
+      "lo": 0.8375,
+      "hi": 0.975,
+      "n": 80
+     },
+     "extra_keys": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0875,
+      "lo": 0.025,
+      "hi": 0.1625,
+      "n": 80
+     },
+     "refusal": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "length_cut": {
+      "value": 0.0875,
+      "lo": 0.025,
+      "hi": 0.1625,
+      "n": 80
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.995,
+      "ttft_p90_s": 1.222,
+      "ttft_content_median_s": 33.113,
+      "ttft_content_p90_s": 119.284,
+      "output_tok_s_median": 12.9,
+      "total_median_s": 37.496,
+      "total_p90_s": 239.921,
+      "output_tokens_mean": 957.8,
+      "reasoning_tokens_mean": 724.2,
+      "decode_tok_s_median": 13.3,
+      "length_cut_rate": 0.0875
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.8885,
+      "lo": 0.8187,
+      "hi": 0.9479,
+      "n": 80
+     }
+    }
+   }
+  },
+  "nanbeige4.3-3b-think": {
+   "label": "Nanbeige4.3-3B, thinking on",
+   "server": "serve_ref",
+   "json": "prompt",
+   "model": {
+    "repo": "Nanbeige/Nanbeige4.3-3B",
+    "revision": "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12",
+    "load_s": 163.9
+   },
+   "stack": {
+    "server": "tools/chat_bench/serve_ref.py",
+    "backend": "torch",
+    "greedy": "argmax",
+    "torch": "2.14.1",
+    "transformers": "5.20.2",
+    "device": "mps",
+    "dtype": "bfloat16"
+   },
+   "machine": {
+    "macos": "27.0",
+    "macos_build": "26A428",
+    "chip": "Apple M1 Max",
+    "memory_gb": 32,
+    "arch": "arm64"
+   },
+   "started": "2026-12-18T02:26:25",
+   "requests": 400,
+   "chat_template_args": null,
+   "reasoning_budget": null,
+   "prefill": null,
+   "scores": {
+    "titles": {
+     "format_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "len_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "rouge_l": {
+      "value": 0.4493,
+      "lo": 0.4205,
+      "hi": 0.479,
+      "n": 80
+     },
+     "emb_sim": {
+      "value": 0.857,
+      "lo": 0.8463,
+      "hi": 0.8673,
+      "n": 80
+     },
+     "fmt_nonempty": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_single_line": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_max_words": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_quotes": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_prefix": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_trailing_punct": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fmt_no_markdown": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.841,
+      "ttft_p90_s": 1.299,
+      "ttft_content_median_s": 26.847,
+      "ttft_content_p90_s": 63.453,
+      "output_tok_s_median": 12.7,
+      "total_median_s": 27.533,
+      "total_p90_s": 64.028,
+      "output_tokens_mean": 306.2,
+      "reasoning_tokens_mean": 297.4,
+      "decode_tok_s_median": 13.2,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.4493,
+      "lo": 0.4205,
+      "hi": 0.479,
+      "n": 80
+     }
+    },
+    "tags_vocab": {
+     "f1": {
+      "value": 0.905,
+      "lo": 0.8683,
+      "hi": 0.9367,
+      "n": 80
+     },
+     "precision": {
+      "value": 0.9208,
+      "lo": 0.8771,
+      "hi": 0.9563,
+      "n": 80
+     },
+     "recall": {
+      "value": 0.9292,
+      "lo": 0.8896,
+      "hi": 0.9626,
+      "n": 80
+     },
+     "top1": {
+      "value": 0.9875,
+      "lo": 0.9625,
+      "hi": 1.0,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "off_vocab_rate": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 126
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.993,
+      "ttft_p90_s": 1.103,
+      "ttft_content_median_s": 20.684,
+      "ttft_content_p90_s": 39.464,
+      "output_tok_s_median": 12.9,
+      "total_median_s": 21.504,
+      "total_p90_s": 40.136,
+      "output_tokens_mean": 332.6,
+      "reasoning_tokens_mean": 320.8,
+      "decode_tok_s_median": 13.5,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.905,
+      "lo": 0.8683,
+      "hi": 0.9367,
+      "n": 80
+     }
+    },
+    "tags_free": {
+     "concept_recall": {
+      "value": 0.6569,
+      "lo": 0.6125,
+      "hi": 0.6975,
+      "n": 80
+     },
+     "format_ok": {
+      "value": 0.875,
+      "lo": 0.8,
+      "hi": 0.9375,
+      "n": 80
+     },
+     "on_gold_precision": {
+      "value": 0.6536,
+      "lo": 0.6098,
+      "hi": 0.6949,
+      "n": 384
+     },
+     "grounded_rate": {
+      "value": 0.849,
+      "lo": 0.8104,
+      "hi": 0.8874,
+      "n": 384
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.749,
+      "ttft_p90_s": 0.806,
+      "ttft_content_median_s": 28.211,
+      "ttft_content_p90_s": 37.991,
+      "output_tok_s_median": 13.3,
+      "total_median_s": 29.216,
+      "total_p90_s": 39.575,
+      "output_tokens_mean": 420.6,
+      "reasoning_tokens_mean": 402.8,
+      "decode_tok_s_median": 13.6,
+      "length_cut_rate": 0.0
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.6569,
+      "lo": 0.6125,
+      "hi": 0.6975,
+      "n": 80
+     }
+    },
+    "extraction": {
+     "field_acc": {
+      "value": 0.9249,
+      "lo": 0.8645,
+      "hi": 0.9739,
+      "n": 413
+     },
+     "item_field_acc": {
+      "value": 0.9319,
+      "lo": 0.8838,
+      "hi": 0.9736,
+      "n": 80
+     },
+     "absent_ok": {
+      "value": 0.974,
+      "lo": 0.9344,
+      "hi": 1.0,
+      "n": 77
+     },
+     "exact": {
+      "value": 0.825,
+      "lo": 0.7375,
+      "hi": 0.9,
+      "n": 80
+     },
+     "schema_valid": {
+      "value": 0.9125,
+      "lo": 0.85,
+      "hi": 0.975,
+      "n": 80
+     },
+     "parse_ok": {
+      "value": 0.9625,
+      "lo": 0.9125,
+      "hi": 1.0,
+      "n": 80
+     },
+     "strict_json": {
+      "value": 0.9625,
+      "lo": 0.9125,
+      "hi": 1.0,
+      "n": 80
+     },
+     "extra_keys": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "fail": {
+      "value": 0.0375,
+      "lo": 0.0,
+      "hi": 0.0875,
+      "n": 80
+     },
+     "refusal": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "length_cut": {
+      "value": 0.0375,
+      "lo": 0.0,
+      "hi": 0.0875,
+      "n": 80
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 1.001,
+      "ttft_p90_s": 1.217,
+      "ttft_content_median_s": 33.095,
+      "ttft_content_p90_s": 119.336,
+      "output_tok_s_median": 12.9,
+      "total_median_s": 37.342,
+      "total_p90_s": 124.224,
+      "output_tokens_mean": 780.4,
+      "reasoning_tokens_mean": 724.2,
+      "decode_tok_s_median": 13.3,
+      "length_cut_rate": 0.0375
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.9319,
+      "lo": 0.8838,
+      "hi": 0.9736,
+      "n": 80
+     }
+    },
+    "instructions": {
+     "all_checks": {
+      "value": 0.95,
+      "lo": 0.9,
+      "hi": 0.9875,
+      "n": 80
+     },
+     "check_rate": {
+      "value": 0.9474,
+      "lo": 0.8877,
+      "hi": 0.9898,
+      "n": 95
+     },
+     "answer_acc": {
+      "value": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "n": 29
+     },
+     "by_check": {
+      "answer_only": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 17
+      },
+      "answer_only_number": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 8
+      },
+      "bullet_count": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 7
+      },
+      "ends_with": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 3
+      },
+      "forbidden_words": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 4
+      },
+      "language": {
+       "value": 0.8889,
+       "lo": 0.7222,
+       "hi": 1.0,
+       "n": 18
+      },
+      "lowercase": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 4
+      },
+      "max_chars": {
+       "value": 0.6667,
+       "lo": 0.0,
+       "hi": 1.0,
+       "n": 3
+      },
+      "max_sentences": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 8
+      },
+      "max_words": {
+       "value": 0.8667,
+       "lo": 0.6667,
+       "hi": 1.0,
+       "n": 15
+      },
+      "single_line": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 4
+      },
+      "starts_with": {
+       "value": 1.0,
+       "lo": 1.0,
+       "hi": 1.0,
+       "n": 4
+      }
+     },
+     "latency": {
+      "n": 80,
+      "ttft_median_s": 0.391,
+      "ttft_p90_s": 0.615,
+      "ttft_content_median_s": 20.459,
+      "ttft_content_p90_s": 43.967,
+      "output_tok_s_median": 13.4,
+      "total_median_s": 22.457,
+      "total_p90_s": 46.349,
+      "output_tokens_mean": 412.0,
+      "reasoning_tokens_mean": 376.5,
+      "decode_tok_s_median": 13.7,
+      "length_cut_rate": 0.025
+     },
+     "refused": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "errors": {
+      "value": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 80
+     },
+     "headline_answered": {
+      "value": 0.95,
+      "lo": 0.9,
+      "hi": 0.9875,
+      "n": 80
+     }
+    }
+   }
+  },
   "smollm2-360m": {
    "label": "SmolLM2-360M-Instruct",
    "server": "mlx_lm",
@@ -8784,6 +10747,130 @@
     "hi": -0.1625,
     "n": 80
    }
+  },
+  "nanbeige4.3-3b-nothink-guided": {
+   "tags_vocab": {
+    "value": 0.1033,
+    "lo": 0.0233,
+    "hi": 0.1921,
+    "n": 80
+   },
+   "extraction": {
+    "value": 0.3104,
+    "lo": 0.2551,
+    "hi": 0.3659,
+    "n": 80
+   }
+  },
+  "nanbeige4.3-3b-nothink": {
+   "titles": {
+    "value": -0.0149,
+    "lo": -0.0555,
+    "hi": 0.0239,
+    "n": 80
+   },
+   "tags_vocab": {
+    "value": 0.1096,
+    "lo": 0.0308,
+    "hi": 0.1971,
+    "n": 80
+   },
+   "tags_free": {
+    "value": 0.0125,
+    "lo": -0.045,
+    "hi": 0.0725,
+    "n": 80
+   },
+   "extraction": {
+    "value": 0.3182,
+    "lo": 0.2676,
+    "hi": 0.3709,
+    "n": 80
+   },
+   "instructions": {
+    "value": -0.2625,
+    "lo": -0.3625,
+    "hi": -0.1625,
+    "n": 80
+   }
+  },
+  "nanbeige4.3-3b-think-512": {
+   "titles": {
+    "value": -0.0279,
+    "lo": -0.0674,
+    "hi": 0.012,
+    "n": 80
+   },
+   "tags_vocab": {
+    "value": 0.1925,
+    "lo": 0.1142,
+    "hi": 0.2775,
+    "n": 80
+   },
+   "tags_free": {
+    "value": 0.0925,
+    "lo": 0.0324,
+    "hi": 0.155,
+    "n": 80
+   },
+   "extraction": {
+    "value": 0.3217,
+    "lo": 0.2673,
+    "hi": 0.3728,
+    "n": 80
+   },
+   "instructions": {
+    "value": -0.0625,
+    "lo": -0.125,
+    "hi": 0.0,
+    "n": 80
+   }
+  },
+  "nanbeige4.3-3b-think-guided": {
+   "tags_vocab": {
+    "value": 0.1946,
+    "lo": 0.1167,
+    "hi": 0.2775,
+    "n": 80
+   },
+   "extraction": {
+    "value": 0.2419,
+    "lo": 0.1439,
+    "hi": 0.3265,
+    "n": 80
+   }
+  },
+  "nanbeige4.3-3b-think": {
+   "titles": {
+    "value": -0.0297,
+    "lo": -0.0683,
+    "hi": 0.01,
+    "n": 80
+   },
+   "tags_vocab": {
+    "value": 0.1946,
+    "lo": 0.1167,
+    "hi": 0.2775,
+    "n": 80
+   },
+   "tags_free": {
+    "value": 0.09,
+    "lo": 0.03,
+    "hi": 0.15,
+    "n": 80
+   },
+   "extraction": {
+    "value": 0.2853,
+    "lo": 0.2072,
+    "hi": 0.3523,
+    "n": 80
+   },
+   "instructions": {
+    "value": -0.0125,
+    "lo": -0.0625,
+    "hi": 0.025,
+    "n": 80
+   }
   }
  },
  "repeatability": {
@@ -9014,6 +11101,66 @@
      "value": 0.1375,
      "lo": 0.0625,
      "hi": 0.225,
+     "n": 80
+    }
+   }
+  },
+  "nanbeige4.3-3b-nothink-guided - nanbeige4.3-3b-nothink": {
+   "tags_vocab": {
+    "f1": {
+     "value": -0.0063,
+     "lo": -0.025,
+     "hi": 0.0125,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.05,
+     "lo": 0.0125,
+     "hi": 0.1,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": -0.0078,
+     "lo": -0.0208,
+     "hi": 0.0016,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.1,
+     "lo": 0.0375,
+     "hi": 0.1625,
+     "n": 80
+    }
+   }
+  },
+  "nanbeige4.3-3b-think-guided - nanbeige4.3-3b-think": {
+   "tags_vocab": {
+    "f1": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": -0.0433,
+     "lo": -0.0913,
+     "hi": -0.0078,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": -0.05,
+     "hi": 0.05,
      "n": 80
     }
    }
@@ -9370,6 +11517,264 @@
      "value": 0.0,
      "lo": 0.0,
      "hi": 0.0,
+     "n": 80
+    }
+   }
+  },
+  "nanbeige4.3-3b-nothink - minicpm5-2b-torch": {
+   "titles": {
+    "rouge_l": {
+     "value": -0.0005,
+     "lo": -0.0432,
+     "hi": 0.043,
+     "n": 80
+    },
+    "format_ok": {
+     "value": -0.4375,
+     "lo": -0.55,
+     "hi": -0.3375,
+     "n": 80
+    }
+   },
+   "tags_vocab": {
+    "f1": {
+     "value": 0.0588,
+     "lo": -0.005,
+     "hi": 0.1325,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.025,
+     "lo": -0.0875,
+     "hi": 0.0375,
+     "n": 80
+    }
+   },
+   "tags_free": {
+    "concept_recall": {
+     "value": 0.2538,
+     "lo": 0.1925,
+     "hi": 0.3138,
+     "n": 80
+    },
+    "format_ok": {
+     "value": -0.0375,
+     "lo": -0.175,
+     "hi": 0.1125,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0774,
+     "lo": 0.0368,
+     "hi": 0.1239,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.1,
+     "lo": -0.1625,
+     "hi": -0.0375,
+     "n": 80
+    }
+   },
+   "instructions": {
+    "all_checks": {
+     "value": -0.275,
+     "lo": -0.3875,
+     "hi": -0.175,
+     "n": 80
+    }
+   }
+  },
+  "nanbeige4.3-3b-nothink-guided - minicpm5-2b-torch-guided": {
+   "tags_vocab": {
+    "f1": {
+     "value": 0.0442,
+     "lo": -0.0204,
+     "hi": 0.1142,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0695,
+     "lo": 0.0317,
+     "hi": 0.1133,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   }
+  },
+  "nanbeige4.3-3b-think - minicpm5-2b-torch": {
+   "titles": {
+    "rouge_l": {
+     "value": -0.0153,
+     "lo": -0.0558,
+     "hi": 0.0256,
+     "n": 80
+    },
+    "format_ok": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "tags_vocab": {
+    "f1": {
+     "value": 0.1437,
+     "lo": 0.0816,
+     "hi": 0.2092,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.025,
+     "lo": 0.0,
+     "hi": 0.0625,
+     "n": 80
+    }
+   },
+   "tags_free": {
+    "concept_recall": {
+     "value": 0.3312,
+     "lo": 0.2625,
+     "hi": 0.3938,
+     "n": 80
+    },
+    "format_ok": {
+     "value": 0.1,
+     "lo": -0.0125,
+     "hi": 0.2125,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0444,
+     "lo": -0.0042,
+     "hi": 0.0957,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.0875,
+     "lo": -0.15,
+     "hi": -0.025,
+     "n": 80
+    }
+   },
+   "instructions": {
+    "all_checks": {
+     "value": -0.025,
+     "lo": -0.075,
+     "hi": 0.025,
+     "n": 80
+    }
+   }
+  },
+  "nanbeige4.3-3b-think-guided - minicpm5-2b-torch-guided": {
+   "tags_vocab": {
+    "f1": {
+     "value": 0.1354,
+     "lo": 0.0721,
+     "hi": 0.2021,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0011,
+     "lo": -0.0664,
+     "hi": 0.0652,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.0875,
+     "lo": -0.1625,
+     "hi": -0.025,
+     "n": 80
+    }
+   }
+  },
+  "nanbeige4.3-3b-think-512 - minicpm5-2b-torch": {
+   "titles": {
+    "rouge_l": {
+     "value": -0.0134,
+     "lo": -0.0533,
+     "hi": 0.0276,
+     "n": 80
+    },
+    "format_ok": {
+     "value": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n": 80
+    }
+   },
+   "tags_vocab": {
+    "f1": {
+     "value": 0.1417,
+     "lo": 0.0792,
+     "hi": 0.2088,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": 0.025,
+     "lo": 0.0,
+     "hi": 0.0625,
+     "n": 80
+    }
+   },
+   "tags_free": {
+    "concept_recall": {
+     "value": 0.3337,
+     "lo": 0.265,
+     "hi": 0.3962,
+     "n": 80
+    },
+    "format_ok": {
+     "value": 0.0875,
+     "lo": -0.025,
+     "hi": 0.2,
+     "n": 80
+    }
+   },
+   "extraction": {
+    "item_field_acc": {
+     "value": 0.0809,
+     "lo": 0.0403,
+     "hi": 0.1282,
+     "n": 80
+    },
+    "schema_valid": {
+     "value": -0.075,
+     "lo": -0.1375,
+     "hi": -0.025,
+     "n": 80
+    }
+   },
+   "instructions": {
+    "all_checks": {
+     "value": -0.075,
+     "lo": -0.1375,
+     "hi": -0.0125,
      "n": 80
     }
    }

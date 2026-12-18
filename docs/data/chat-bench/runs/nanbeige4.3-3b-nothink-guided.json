@@ -1,0 +1,3320 @@
+{
+ "schema": "sidekick-chat-bench-run/1",
+ "row": {
+  "id": "nanbeige4.3-3b-nothink-guided",
+  "label": "Nanbeige4.3-3B, thinking off, guided JSON (llguidance)",
+  "server": "serve_ref",
+  "backend": "torch",
+  "constrained": true,
+  "repo": "Nanbeige/Nanbeige4.3-3B",
+  "revision": "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12",
+  "chat_template_args": {
+   "enable_thinking": false
+  },
+  "json": "guided",
+  "families": [
+   "tags_vocab",
+   "extraction"
+  ]
+ },
+ "task_set": {
+  "extraction.jsonl": "9cf90b4b7f47075e3e88244fa28b5f97144a2352363e4626e0d225d56e28ece8",
+  "instructions.jsonl": "e4c1927781cf601e3d265b03bcfb11635ddb15e5eff78c233fc6639559ea373c",
+  "schemas.json": "3346b4808a516d913e20a8fc586a277a216291fa7567ebfbe84e926732cc2278",
+  "tags.jsonl": "817f0bfb785defb9ca6c5c69dfe9711631878eb90cd464ebfcaba81a57556f85",
+  "tasks.toml": "eca7faa28653953dfa0f42a7f2f5c756b14b74e090d630361f9585c9e2b34843",
+  "titles.jsonl": "0d436f55f9cb19850f7a177a021092f61b33afd6d24e6691fc38917657db8601",
+  "requests": "2d39a7b9c39dc613f29625999028f03ac9840c5174410247b359dbf71d287a23",
+  "version": 1
+ },
+ "model": {
+  "repo": "Nanbeige/Nanbeige4.3-3B",
+  "revision": "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12",
+  "load_s": 21.2
+ },
+ "stack": {
+  "server": "tools/chat_bench/serve_ref.py",
+  "backend": "torch",
+  "greedy": "argmax",
+  "torch": "2.14.1",
+  "transformers": "5.20.2",
+  "device": "mps",
+  "dtype": "bfloat16",
+  "llguidance": "1.9.1"
+ },
+ "machine": {
+  "macos": "27.0",
+  "macos_build": "26A428",
+  "chip": "Apple M1 Max",
+  "memory_gb": 32,
+  "arch": "arm64"
+ },
+ "request_shape": {
+  "model": "Nanbeige/Nanbeige4.3-3B",
+  "messages": "<item>",
+  "temperature": 0.0,
+  "max_tokens": 64,
+  "stream": true,
+  "stream_options": {
+   "include_usage": true
+  },
+  "response_format": {
+   "type": "json_schema",
+   "json_schema": {
+    "name": "tags_vocab",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "tags": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "programming",
+         "databases",
+         "networking",
+         "security",
+         "cloud-devops",
+         "hardware",
+         "mobile-apps",
+         "machine-learning",
+         "personal-finance",
+         "business",
+         "health",
+         "fitness",
+         "travel",
+         "food-cooking",
+         "sports",
+         "music",
+         "film-tv",
+         "books",
+         "science",
+         "history",
+         "education",
+         "law",
+         "home-garden",
+         "pets",
+         "automotive",
+         "gaming",
+         "environment",
+         "shopping"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      }
+     },
+     "required": [
+      "tags"
+     ]
+    }
+   }
+  }
+ },
+ "started": "2026-12-17T10:33:48",
+ "timeout_s": 600.0,
+ "limit": null,
+ "sample": null,
+ "records": [
+  {
+   "family": "tags_vocab",
+   "item": "tag-001",
+   "status": 200,
+   "content": "{\"tags\": [\"history\", \"business\", \"science\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 293,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9967572090681642,
+   "ttft_content_s": 0.9967572090681642,
+   "total_s": 1.970179834170267,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-002",
+   "status": 200,
+   "content": "{\"tags\": [\"science\", \"environment\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 291,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0024558750446886,
+   "ttft_content_s": 1.0024558750446886,
+   "total_s": 1.734472957905382,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-003",
+   "status": 200,
+   "content": "{\"tags\": [\"home-garden\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 301,
+    "completion_tokens": 9,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0050242501311004,
+   "ttft_content_s": 1.0050242501311004,
+   "total_s": 1.6617192500270903,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-004",
+   "status": 200,
+   "content": "{\"tags\": [\"history\", \"business\", \"home-garden\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 290,
+    "completion_tokens": 15,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.995767124928534,
+   "ttft_content_s": 0.995767124928534,
+   "total_s": 2.1522405419964343,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-005",
+   "status": 200,
+   "content": "{\"tags\": [\"food-cooking\", \"health\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 280,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9852297499310225,
+   "ttft_content_s": 0.9852297499310225,
+   "total_s": 1.9881961659993976,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-006",
+   "status": 200,
+   "content": "{\"tags\": [\"home-garden\", \"pets\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 301,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9996137090492994,
+   "ttft_content_s": 0.9996137090492994,
+   "total_s": 2.0181444589979947,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-007",
+   "status": 200,
+   "content": "{\"tags\": [\"gaming\", \"mobile-apps\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 297,
+    "completion_tokens": 12,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0306502089370042,
+   "ttft_content_s": 1.0306502089370042,
+   "total_s": 1.9347816249355674,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-008",
+   "status": 200,
+   "content": "{\"tags\": [\"film-tv\", \"music\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 284,
+    "completion_tokens": 12,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.977660084143281,
+   "ttft_content_s": 0.977660084143281,
+   "total_s": 1.8507910419721156,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-009",
+   "status": 200,
+   "content": "{\"tags\": [\"food-cooking\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 315,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0376495418604463,
+   "ttft_content_s": 1.0376495418604463,
+   "total_s": 1.8441595840267837,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-010",
+   "status": 200,
+   "content": "{\"tags\": [\"sports\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 297,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0023516661021858,
+   "ttft_content_s": 1.0023516661021858,
+   "total_s": 1.4894833331927657,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-011",
+   "status": 200,
+   "content": "{\"tags\": [\"databases\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 286,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9779717500787228,
+   "ttft_content_s": 0.9779717500787228,
+   "total_s": 1.4639756658580154,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-012",
+   "status": 200,
+   "content": "{\"tags\": [\"automotive\", \"home-garden\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 303,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0087400418706238,
+   "ttft_content_s": 1.0087400418706238,
+   "total_s": 1.980670291930437,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-013",
+   "status": 200,
+   "content": "{\"tags\": [\"pets\", \"education\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 315,
+    "completion_tokens": 11,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.040025875205174,
+   "ttft_content_s": 1.040025875205174,
+   "total_s": 1.875076541211456,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-014",
+   "status": 200,
+   "content": "{\"tags\": [\"automotive\", \"science\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 348,
+    "completion_tokens": 11,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1763044998515397,
+   "ttft_content_s": 1.1763044998515397,
+   "total_s": 2.0233289999887347,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-015",
+   "status": 200,
+   "content": "{\"tags\": [\"business\", \"law\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 323,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1125115000177175,
+   "ttft_content_s": 1.1125115000177175,
+   "total_s": 1.8682964590843767,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-016",
+   "status": 200,
+   "content": "{\"tags\": [\"gaming\", \"hardware\", \"databases\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 313,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0437299169134349,
+   "ttft_content_s": 1.0437299169134349,
+   "total_s": 2.125328666996211,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-017",
+   "status": 200,
+   "content": "{\"tags\": [\"film-tv\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 307,
+    "completion_tokens": 9,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.045759999891743,
+   "ttft_content_s": 1.045759999891743,
+   "total_s": 1.7131110418122262,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-018",
+   "status": 200,
+   "content": "{\"tags\": [\"health\", \"fitness\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 304,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0574356669094414,
+   "ttft_content_s": 1.0574356669094414,
+   "total_s": 1.7972490419633687,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-019",
+   "status": 200,
+   "content": "{\"tags\": [\"film-tv\", \"books\", \"gaming\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 291,
+    "completion_tokens": 15,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0027590829413384,
+   "ttft_content_s": 1.0027590829413384,
+   "total_s": 2.227013750001788,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-020",
+   "status": 200,
+   "content": "{\"tags\": [\"security\", \"business\", \"databases\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 294,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0118110829498619,
+   "ttft_content_s": 1.0118110829498619,
+   "total_s": 2.001049750018865,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-021",
+   "status": 200,
+   "content": "{\"tags\": [\"automotive\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 294,
+    "completion_tokens": 8,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9952716671396047,
+   "ttft_content_s": 0.9952716671396047,
+   "total_s": 1.5782395000569522,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-022",
+   "status": 200,
+   "content": "{\"tags\": [\"food-cooking\", \"travel\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 287,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9931534170173109,
+   "ttft_content_s": 0.9931534170173109,
+   "total_s": 2.013567417161539,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-023",
+   "status": 200,
+   "content": "{\"tags\": [\"business\", \"personal-finance\", \"cloud-devops\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 294,
+    "completion_tokens": 18,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9949562090914696,
+   "ttft_content_s": 0.9949562090914696,
+   "total_s": 2.4487620419822633,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-024",
+   "status": 200,
+   "content": "{\"tags\": [\"security\", \"programming\", \"databases\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 312,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0545407079625875,
+   "ttft_content_s": 1.0545407079625875,
+   "total_s": 2.0777633748948574,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-025",
+   "status": 200,
+   "content": "{\"tags\": [\"pets\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 295,
+    "completion_tokens": 8,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9984306669794023,
+   "ttft_content_s": 0.9984306669794023,
+   "total_s": 1.593230500118807,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-026",
+   "status": 200,
+   "content": "{\"tags\": [\"food-cooking\", \"health\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 300,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0072692909743637,
+   "ttft_content_s": 1.0072692909743637,
+   "total_s": 2.010638415813446,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-027",
+   "status": 200,
+   "content": "{\"tags\": [\"personal-finance\", \"business\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 258,
+    "completion_tokens": 12,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9172450411133468,
+   "ttft_content_s": 0.9172450411133468,
+   "total_s": 1.8923724580090493,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-028",
+   "status": 200,
+   "content": "{\"tags\": [\"home-garden\", \"environment\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 298,
+    "completion_tokens": 12,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0026926251593977,
+   "ttft_content_s": 1.0026926251593977,
+   "total_s": 1.8922231660690159,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-029",
+   "status": 200,
+   "content": "{\"tags\": [\"security\", \"networking\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 278,
+    "completion_tokens": 11,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9734621248207986,
+   "ttft_content_s": 0.9734621248207986,
+   "total_s": 1.8463376669678837,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-030",
+   "status": 200,
+   "content": "{\"tags\": [\"hardware\", \"machine-learning\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 313,
+    "completion_tokens": 12,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0384255421813577,
+   "ttft_content_s": 1.0384255421813577,
+   "total_s": 1.9895619170274585,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-031",
+   "status": 200,
+   "content": "{\"tags\": [\"automotive\", \"business\", \"personal-finance\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 337,
+    "completion_tokens": 16,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1791734579019248,
+   "ttft_content_s": 1.1791734579019248,
+   "total_s": 2.462199374800548,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-032",
+   "status": 200,
+   "content": "{\"tags\": [\"books\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 302,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.02861712500453,
+   "ttft_content_s": 1.02861712500453,
+   "total_s": 1.5187395419925451,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-033",
+   "status": 200,
+   "content": "{\"tags\": [\"mobile-apps\", \"databases\", \"programming\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 312,
+    "completion_tokens": 15,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0330314999446273,
+   "ttft_content_s": 1.0330314999446273,
+   "total_s": 2.1810758330393583,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-034",
+   "status": 200,
+   "content": "{\"tags\": [\"personal-finance\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 302,
+    "completion_tokens": 9,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.004784791963175,
+   "ttft_content_s": 1.004784791963175,
+   "total_s": 1.6985716249328107,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-035",
+   "status": 200,
+   "content": "{\"tags\": [\"cloud-devops\", \"databases\", \"networking\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 306,
+    "completion_tokens": 17,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0502114999108016,
+   "ttft_content_s": 1.0502114999108016,
+   "total_s": 2.4251685000490397,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-036",
+   "status": 200,
+   "content": "{\"tags\": [\"business\", \"law\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 287,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9809182081371546,
+   "ttft_content_s": 0.9809182081371546,
+   "total_s": 1.7026806671638042,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-037",
+   "status": 200,
+   "content": "{\"tags\": [\"environment\", \"business\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 297,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9987371668685228,
+   "ttft_content_s": 0.9987371668685228,
+   "total_s": 1.7080607078969479,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-038",
+   "status": 200,
+   "content": "{\"tags\": [\"gaming\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 310,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.035824374994263,
+   "ttft_content_s": 1.035824374994263,
+   "total_s": 1.5768009170424193,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-039",
+   "status": 200,
+   "content": "{\"tags\": [\"education\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 303,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0021124158520252,
+   "ttft_content_s": 1.0021124158520252,
+   "total_s": 1.4893661248497665,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-040",
+   "status": 200,
+   "content": "{\"tags\": [\"science\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 325,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1190311249811202,
+   "ttft_content_s": 1.1190311249811202,
+   "total_s": 1.6511952918954194,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-041",
+   "status": 200,
+   "content": "{\"tags\": [\"home-garden\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 275,
+    "completion_tokens": 9,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9799838750623167,
+   "ttft_content_s": 0.9799838750623167,
+   "total_s": 1.651990917045623,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-042",
+   "status": 200,
+   "content": "{\"tags\": [\"music\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 277,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9935085000470281,
+   "ttft_content_s": 0.9935085000470281,
+   "total_s": 1.4864209999796003,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-043",
+   "status": 200,
+   "content": "{\"tags\": [\"books\", \"history\", \"business\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 346,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1837082921992987,
+   "ttft_content_s": 1.1837082921992987,
+   "total_s": 2.228971292031929,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-044",
+   "status": 200,
+   "content": "{\"tags\": [\"machine-learning\", \"databases\", \"cloud-devops\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 308,
+    "completion_tokens": 18,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0431742500513792,
+   "ttft_content_s": 1.0431742500513792,
+   "total_s": 2.4462136670481414,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-045",
+   "status": 200,
+   "content": "{\"tags\": [\"health\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 304,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0355666659306735,
+   "ttft_content_s": 1.0355666659306735,
+   "total_s": 1.5779130409937352,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-046",
+   "status": 200,
+   "content": "{\"tags\": [\"environment\", \"science\", \"cloud-devops\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 289,
+    "completion_tokens": 16,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0754866250790656,
+   "ttft_content_s": 1.0754866250790656,
+   "total_s": 2.3314303341321647,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-047",
+   "status": 200,
+   "content": "{\"tags\": [\"hardware\", \"machine-learning\", \"mobile-apps\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 371,
+    "completion_tokens": 17,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2430289171170443,
+   "ttft_content_s": 1.2430289171170443,
+   "total_s": 2.5977049169596285,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-048",
+   "status": 200,
+   "content": "{\"tags\": [\"databases\", \"programming\", \"cloud-devops\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 329,
+    "completion_tokens": 16,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1457772499416023,
+   "ttft_content_s": 1.1457772499416023,
+   "total_s": 2.437154541956261,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-049",
+   "status": 200,
+   "content": "{\"tags\": [\"networking\", \"hardware\", \"cloud-devops\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 292,
+    "completion_tokens": 17,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0270171668380499,
+   "ttft_content_s": 1.0270171668380499,
+   "total_s": 2.3859578338451684,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-050",
+   "status": 200,
+   "content": "{\"tags\": [\"sports\", \"science\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 357,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2081397499423474,
+   "ttft_content_s": 1.2081397499423474,
+   "total_s": 1.9827638331335038,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-051",
+   "status": 200,
+   "content": "{\"tags\": [\"education\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 308,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.031611500075087,
+   "ttft_content_s": 1.031611500075087,
+   "total_s": 1.5126465829089284,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-052",
+   "status": 200,
+   "content": "{\"tags\": [\"mobile-apps\", \"databases\", \"networking\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 308,
+    "completion_tokens": 16,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0509746251627803,
+   "ttft_content_s": 1.0509746251627803,
+   "total_s": 2.278121834155172,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-053",
+   "status": 200,
+   "content": "{\"tags\": [\"fitness\", \"sports\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 334,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1528062501456589,
+   "ttft_content_s": 1.1528062501456589,
+   "total_s": 1.9133660830557346,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-054",
+   "status": 200,
+   "content": "{\"tags\": [\"environment\", \"science\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 320,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0515650000888854,
+   "ttft_content_s": 1.0515650000888854,
+   "total_s": 1.8049000420141965,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-055",
+   "status": 200,
+   "content": "{\"tags\": [\"shopping\", \"business\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 237,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.8173111667856574,
+   "ttft_content_s": 0.8173111667856574,
+   "total_s": 1.5529894169885665,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-056",
+   "status": 200,
+   "content": "{\"tags\": [\"databases\", \"programming\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 316,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0630393328610808,
+   "ttft_content_s": 1.0630393328610808,
+   "total_s": 1.8095101658254862,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-057",
+   "status": 200,
+   "content": "{\"tags\": [\"fitness\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 297,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0006572909187526,
+   "ttft_content_s": 1.0006572909187526,
+   "total_s": 1.4929954579565674,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-058",
+   "status": 200,
+   "content": "{\"tags\": [\"machine-learning\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 314,
+    "completion_tokens": 9,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0476926248520613,
+   "ttft_content_s": 1.0476926248520613,
+   "total_s": 1.727010415866971,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-059",
+   "status": 200,
+   "content": "{\"tags\": [\"food-cooking\", \"pets\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 300,
+    "completion_tokens": 14,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0068887921515852,
+   "ttft_content_s": 1.0068887921515852,
+   "total_s": 2.1036925001535565,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-060",
+   "status": 200,
+   "content": "{\"tags\": [\"networking\", \"security\", \"hardware\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 301,
+    "completion_tokens": 14,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.018439166015014,
+   "ttft_content_s": 1.018439166015014,
+   "total_s": 2.132622083183378,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-061",
+   "status": 200,
+   "content": "{\"tags\": [\"health\", \"fitness\", \"mobile-apps\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 297,
+    "completion_tokens": 15,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0030454171355814,
+   "ttft_content_s": 1.0030454171355814,
+   "total_s": 2.193088292144239,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-062",
+   "status": 200,
+   "content": "{\"tags\": [\"sports\", \"health\", \"education\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 287,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9916622501332313,
+   "ttft_content_s": 0.9916622501332313,
+   "total_s": 1.9539851669687778,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-063",
+   "status": 200,
+   "content": "{\"tags\": [\"science\", \"business\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 286,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9837912500370294,
+   "ttft_content_s": 0.9837912500370294,
+   "total_s": 1.718396042007953,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-064",
+   "status": 200,
+   "content": "{\"tags\": [\"machine-learning\", \"programming\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 300,
+    "completion_tokens": 12,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0001840409822762,
+   "ttft_content_s": 1.0001840409822762,
+   "total_s": 1.8973296249751002,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-065",
+   "status": 200,
+   "content": "{\"tags\": [\"travel\", \"home-garden\", \"science\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 300,
+    "completion_tokens": 15,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.003885708982125,
+   "ttft_content_s": 1.003885708982125,
+   "total_s": 2.1969257090240717,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-066",
+   "status": 200,
+   "content": "{\"tags\": [\"history\", \"travel\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 306,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0548252500593662,
+   "ttft_content_s": 1.0548252500593662,
+   "total_s": 1.8317454170901328,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-067",
+   "status": 200,
+   "content": "{\"tags\": [\"music\", \"education\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 283,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9808483750093728,
+   "ttft_content_s": 0.9808483750093728,
+   "total_s": 1.7759480001404881,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-068",
+   "status": 200,
+   "content": "{\"tags\": [\"security\", \"cloud-devops\", \"programming\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 298,
+    "completion_tokens": 16,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9981045410968363,
+   "ttft_content_s": 0.9981045410968363,
+   "total_s": 2.212129875086248,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-069",
+   "status": 200,
+   "content": "{\"tags\": [\"databases\", \"cloud-devops\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 297,
+    "completion_tokens": 13,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.999777666060254,
+   "ttft_content_s": 0.999777666060254,
+   "total_s": 2.013949374901131,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-070",
+   "status": 200,
+   "content": "{\"tags\": [\"sports\", \"business\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 285,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9905492081306875,
+   "ttft_content_s": 0.9905492081306875,
+   "total_s": 1.757808833150193,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-071",
+   "status": 200,
+   "content": "{\"tags\": [\"law\", \"business\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 267,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.945238291984424,
+   "ttft_content_s": 0.945238291984424,
+   "total_s": 1.666395917069167,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-072",
+   "status": 200,
+   "content": "{\"tags\": [\"music\", \"education\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 312,
+    "completion_tokens": 10,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0363257499411702,
+   "ttft_content_s": 1.0363257499411702,
+   "total_s": 1.780232375022024,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-073",
+   "status": 200,
+   "content": "{\"tags\": [\"history\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 284,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9794381249230355,
+   "ttft_content_s": 0.9794381249230355,
+   "total_s": 1.472785749938339,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-074",
+   "status": 200,
+   "content": "{\"tags\": [\"machine-learning\", \"mobile-apps\", \"hardware\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 299,
+    "completion_tokens": 17,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0132722919806838,
+   "ttft_content_s": 1.0132722919806838,
+   "total_s": 2.3901750419754535,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-075",
+   "status": 200,
+   "content": "{\"tags\": [\"business\", \"cloud-devops\", \"databases\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 327,
+    "completion_tokens": 16,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1470937081612647,
+   "ttft_content_s": 1.1470937081612647,
+   "total_s": 2.469066583085805,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-076",
+   "status": 200,
+   "content": "{\"tags\": [\"cloud-devops\", \"databases\", \"programming\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 398,
+    "completion_tokens": 16,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.3504284170921892,
+   "ttft_content_s": 1.3504284170921892,
+   "total_s": 2.6361670831684023,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-077",
+   "status": 200,
+   "content": "{\"tags\": [\"travel\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 333,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1363426668103784,
+   "ttft_content_s": 1.1363426668103784,
+   "total_s": 1.6465062499046326,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-078",
+   "status": 200,
+   "content": "{\"tags\": [\"film-tv\", \"history\", \"business\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 267,
+    "completion_tokens": 15,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9325687091331929,
+   "ttft_content_s": 0.9325687091331929,
+   "total_s": 2.05854112515226,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-079",
+   "status": 200,
+   "content": "{\"tags\": [\"programming\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 303,
+    "completion_tokens": 7,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0042042918503284,
+   "ttft_content_s": 1.0042042918503284,
+   "total_s": 1.486503958934918,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "tags_vocab",
+   "item": "tag-080",
+   "status": 200,
+   "content": "{\"tags\": [\"home-garden\", \"science\"]}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 285,
+    "completion_tokens": 12,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9857731661759317,
+   "ttft_content_s": 0.9857731661759317,
+   "total_s": 1.982169375056401,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-001",
+   "status": 200,
+   "content": "{\n  \"name\": \"Northgate Makers Market\",\n  \"date\": \"2026-03-14\",\n  \"start_time\": \"10:00\",\n  \"venue\": \"Wharf Street Hall\",\n  \"city\": \"Leeds\",\n  \"online\": false,\n  \"ticket_price\": 0,\n  \"currency\": \"other\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 405,
+    "completion_tokens": 90,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.386233292054385,
+   "ttft_content_s": 1.386233292054385,
+   "total_s": 8.839282166911289,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-002",
+   "status": 200,
+   "content": "{\n  \"name\": \"Lisbon Data Engineering Meetup #14\",\n  \"date\": \"2026-03-19\",\n  \"start_time\": \"18:30\",\n  \"venue\": \"Armazém 7, the old warehouse by the river in Lisbon\",\n  \"city\": \"Lisbon\",\n  \"online\": false,\n  \"ticket_price\": 15,\n  \"currency\": \"EUR\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 413,
+    "completion_tokens": 106,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.3755683340132236,
+   "ttft_content_s": 1.3755683340132236,
+   "total_s": 10.153052000096068,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-003",
+   "status": 200,
+   "content": "{\n  \"name\": \"Budgeting for Freelancers\",\n  \"date\": \"2026-04-22\",\n  \"start_time\": \"13:00\",\n  \"online\": true,\n  \"ticket_price\": 0,\n  \"currency\": \"other\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 385,
+    "completion_tokens": 71,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.3058358749840409,
+   "ttft_content_s": 1.3058358749840409,
+   "total_s": 7.325361333787441,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-004",
+   "status": 200,
+   "content": "{\n  \"name\": \"Riverside Jazz Night\",\n  \"date\": \"2026-06-05\",\n  \"online\": false,\n  \"venue_placeholder\": \"Old Boathouse\",\n  \"city_placeholder\": \"Priya\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 366,
+    "completion_tokens": 63,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.211031958926469,
+   "ttft_content_s": 1.211031958926469,
+   "total_s": 6.424051666865125,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-005",
+   "status": 200,
+   "content": "{\n  \"name\": \"Harbour Run 10K\",\n  \"date\": \"2026-05-17\",\n  \"start_time\": \"08:15\",\n  \"venue\": \"Marina Pavilion\",\n  \"city\": \"Portsmouth\",\n  \"online\": false,\n  \"ticket_price\": 32,\n  \"currency\": \"GBP\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 399,
+    "completion_tokens": 94,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.3487618751823902,
+   "ttft_content_s": 1.3487618751823902,
+   "total_s": 9.241105125052854,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-006",
+   "status": 200,
+   "content": "{\n  \"name\": \"Lakeshore Python Day 2026\",\n  \"date\": \"2026-10-08\",\n  \"start_time\": \"09:00\",\n  \"venue\": \"Metro Hall Conference Centre\",\n  \"city\": \"Toronto\",\n  \"online\": false,\n  \"ticket_price\": 249,\n  \"currency\": \"CAD\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 379,
+    "completion_tokens": 97,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2497902079485357,
+   "ttft_content_s": 1.2497902079485357,
+   "total_s": 8.427907416131347,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-007",
+   "status": 200,
+   "content": "{\n  \"name\": \"Lighthouse Stories Night\",\n  \"date\": \"2026-11-11\",\n  \"online\": true,\n  \"currency\": \"other\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 374,
+    "completion_tokens": 46,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2239004170987755,
+   "ttft_content_s": 1.2239004170987755,
+   "total_s": 4.574860417051241,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-008",
+   "status": 200,
+   "content": "{\n  \"name\": \"Tokyo Craft Beer Weekend\",\n  \"date\": \"2026-07-25\",\n  \"start_time\": \"11:00\",\n  \"venue\": \"Kanda Riverside Hall\",\n  \"city\": \"Tokyo\",\n  \"online\": false,\n  \"ticket_price\": 3500,\n  \"currency\": \"JPY\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 375,
+    "completion_tokens": 93,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.224757333053276,
+   "ttft_content_s": 1.224757333053276,
+   "total_s": 8.369805542053655,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-009",
+   "status": 200,
+   "content": "{\n  \"name\": \"Annual Volunteers' Dinner\",\n  \"date\": \"2026-09-12\",\n  \"start_time\": \"19:00\",\n  \"venue\": \"Grand Lodge Hotel, Edinburgh\",\n  \"city\": \"Edinburgh\",\n  \"online\": false,\n  \"ticket_price\": 25,\n  \"currency\": \"GBP\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 398,
+    "completion_tokens": 93,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.334297665860504,
+   "ttft_content_s": 1.334297665860504,
+   "total_s": 9.093956457916647,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-010",
+   "status": 200,
+   "content": "{\n  \"name\": \"Zürich Open Source Hack Night\",\n  \"date\": \"2026-12-03\",\n  \"venue\": \"Werkhaus, a coworking space in Zürich's Kreis 5\",\n  \"city\": \"Zürich\",\n  \"online\": false,\n  \"ticket_price\": 0,\n  \"currency\": \"CHF\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 376,
+    "completion_tokens": 91,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2342914999462664,
+   "ttft_content_s": 1.2342914999462664,
+   "total_s": 9.011870124842972,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-011",
+   "status": 200,
+   "content": "{\n  \"name\": \"Marta Kowalczyk\",\n  \"email\": \"marta.kowalczyk@example.com\",\n  \"phone\": \"(312) 555-0142\",\n  \"organization\": \"Brightwell Analytics\",\n  \"job_title\": \"Head of Partnerships\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 240,
+    "completion_tokens": 74,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.8757547079585493,
+   "ttft_content_s": 0.8757547079585493,
+   "total_s": 6.990939832990989,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-012",
+   "status": 200,
+   "content": "{\n  \"name\": \"Aisha Rahman\",\n  \"email\": \"aisha.rahman@example.org\",\n  \"phone\": \"01632 960418\",\n  \"organization\": \"Fernhill Logistics\",\n  \"job_title\": \"Procurement Manager\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 288,
+    "completion_tokens": 70,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0139559591189027,
+   "ttft_content_s": 1.0139559591189027,
+   "total_s": 6.990777834085748,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-013",
+   "status": 200,
+   "content": "{\n  \"name\": \"Tomás Ferreira\",\n  \"email\": \"tomas.ferreira@example.com\",\n  \"organization\": \"Lumen & Co\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 220,
+    "completion_tokens": 40,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.8276241249404848,
+   "ttft_content_s": 0.8276241249404848,
+   "total_s": 4.225132792023942,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-014",
+   "status": 200,
+   "content": "{\n  \"name\": \"NORA LINDQVIST\",\n  \"email\": \"nora.lindqvist@example.com\",\n  \"phone\": \"+44 7700 900123\",\n  \"organization\": \"Halvard Systems\",\n  \"job_title\": \"Senior Software Engineer\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 249,
+    "completion_tokens": 76,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.8835029162000865,
+   "ttft_content_s": 0.8835029162000865,
+   "total_s": 6.729898166144267,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-015",
+   "status": 200,
+   "content": "{\n  \"name\": \"Elena Sorokina\",\n  \"email\": \"elena.sorokina@example.com\",\n  \"organization\": \"Corvane Media\",\n  \"job_title\": \"Marketing Director\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 250,
+    "completion_tokens": 54,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.8527332080993801,
+   "ttft_content_s": 0.8527332080993801,
+   "total_s": 5.420025083003566,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-016",
+   "status": 200,
+   "content": "{\n  \"name\": \"Gareth Evans\",\n  \"phone\": \"07700 900456\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 218,
+    "completion_tokens": 32,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.8044683749321848,
+   "ttft_content_s": 0.8044683749321848,
+   "total_s": 3.4843018339015543,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-017",
+   "status": 200,
+   "content": "{\n  \"name\": \"Beatriz Almeida\",\n  \"email\": \"beatriz.almeida@example.org\",\n  \"phone\": \"+1 (617) 555-0119\",\n  \"organization\": \"Solenne Bank\",\n  \"job_title\": \"Data Protection Officer\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 245,
+    "completion_tokens": 74,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.8796614171005785,
+   "ttft_content_s": 0.8796614171005785,
+   "total_s": 7.732710375217721,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-018",
+   "status": 200,
+   "content": "{\n  \"name\": \"Kenji Watanabe\",\n  \"email\": \"kenji.watanabe@example.com\",\n  \"phone\": \"(646) 555-0177\",\n  \"organization\": \"Tsubaki Freight\",\n  \"job_title\": \"Operations Lead\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 257,
+    "completion_tokens": 72,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9196823751553893,
+   "ttft_content_s": 0.9196823751553893,
+   "total_s": 7.285273125162348,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-019",
+   "status": 200,
+   "content": "{\n  \"name\": \"Inès Moreau\",\n  \"organization\": \"Atelier Verre\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 225,
+    "completion_tokens": 25,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.8296098751015961,
+   "ttft_content_s": 0.8296098751015961,
+   "total_s": 3.0176544170826674,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-020",
+   "status": 200,
+   "content": "{\n  \"name\": \"Liam O'Connor\",\n  \"email\": \"liam.oconnor@example.org\",\n  \"phone\": \"01632 960771\",\n  \"organization\": \"Greenway Community Trust\",\n  \"job_title\": \"Volunteer Coordinator\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 242,
+    "completion_tokens": 75,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.870636582840234,
+   "ttft_content_s": 0.870636582840234,
+   "total_s": 7.387480666860938,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-021",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Northwind 40L Trail Backpack\",\n  \"brand\": \"Kestrel Outdoor\",\n  \"price\": 129.99,\n  \"currency\": \"USD\",\n  \"in_stock\": true,\n  \"colors\": [\n    \"forest green\",\n    \"slate grey\",\n    \"rust\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 297,
+    "completion_tokens": 89,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0115273331757635,
+   "ttft_content_s": 1.0115273331757635,
+   "total_s": 9.097891375189647,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-022",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Harrow & Finch Merino Crew Jumper\",\n  \"price\": 64.0,\n  \"currency\": \"GBP\",\n  \"in_stock\": true,\n  \"colors\": [\n    \"oatmeal\",\n    \"navy\",\n    \"bottle green\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 296,
+    "completion_tokens": 77,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0547754999715835,
+   "ttft_content_s": 1.0547754999715835,
+   "total_s": 7.999915958847851,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-023",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Aurora desk lamp\",\n  \"brand\": \"Halden\",\n  \"price\": 45,\n  \"currency\": \"EUR\",\n  \"in_stock\": false,\n  \"colors\": []\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 285,
+    "completion_tokens": 58,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9891004159580916,
+   "ttft_content_s": 0.9891004159580916,
+   "total_s": 5.760774041060358,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-024",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Kumo Ceramic Pour-Over Dripper\",\n  \"brand\": \"Tsuchi Works\",\n  \"price\": 4800,\n  \"currency\": \"JPY\",\n  \"in_stock\": false,\n  \"colors\": [\n    \"white\",\n    \"charcoal\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 298,
+    "completion_tokens": 81,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0406417089980096,
+   "ttft_content_s": 1.0406417089980096,
+   "total_s": 7.980413417099044,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-025",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Voltaic Pro wireless headphones\",\n  \"brand\": \"Arden Audio\",\n  \"price\": 149,\n  \"currency\": \"USD\",\n  \"in_stock\": true,\n  \"colors\": [\n    \"Midnight Black\",\n    \"Glacier White\",\n    \"Sage\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 302,
+    "completion_tokens": 85,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0124592080246657,
+   "ttft_content_s": 1.0124592080246657,
+   "total_s": 8.102839458035305,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-026",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Wave Mini\",\n  \"price\": 39.99,\n  \"in_stock\": true,\n  \"colors\": []\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 274,
+    "completion_tokens": 41,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0447378340177238,
+   "ttft_content_s": 1.0447378340177238,
+   "total_s": 4.591451375046745,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-027",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Bergli Alpenglow Insulated Jacket\",\n  \"price\": 249,\n  \"currency\": \"CHF\",\n  \"in_stock\": true,\n  \"colors\": [\n    \"red\",\n    \"navy\",\n    \"black\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 291,
+    "completion_tokens": 72,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0399704170413315,
+   "ttft_content_s": 1.0399704170413315,
+   "total_s": 7.476845874916762,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-028",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Maple Ridge Coffee Co. Morning Roast, whole bean, 340 g bag\",\n  \"brand\": \"Maple Ridge Coffee Co.\",\n  \"price\": 18.95,\n  \"currency\": \"CAD\",\n  \"in_stock\": true,\n  \"colors\": []\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 273,
+    "completion_tokens": 78,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0107145830988884,
+   "ttft_content_s": 1.0107145830988884,
+   "total_s": 7.8839706250000745,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-029",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Orbit smart plug\",\n  \"price\": 19.99,\n  \"currency\": \"USD\",\n  \"in_stock\": true,\n  \"colors\": []\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 281,
+    "completion_tokens": 51,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0018281671218574,
+   "ttft_content_s": 1.0018281671218574,
+   "total_s": 4.685181834036484,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-030",
+   "status": 200,
+   "content": "{\n  \"product_name\": \"Coastline Linen Beach Towel\",\n  \"brand\": \"Saltmarsh Home\",\n  \"price\": 59.0,\n  \"currency\": \"AUD\",\n  \"in_stock\": false,\n  \"colors\": [\n    \"sand\",\n    \"terracotta\",\n    \"ocean blue\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 300,
+    "completion_tokens": 85,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0032834589947015,
+   "ttft_content_s": 1.0032834589947015,
+   "total_s": 7.216330459108576,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-031",
+   "status": 200,
+   "content": "{\n  \"summary\": \"App crashes when exporting a PDF, quitting immediately with no error dialog.\",\n  \"severity\": \"high\",\n  \"component\": \"export\",\n  \"version\": \"3.2.1\",\n  \"os\": \"macos\",\n  \"reproducible\": true\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 338,
+    "completion_tokens": 68,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1832948750816286,
+   "ttft_content_s": 1.1832948750816286,
+   "total_s": 6.468926874920726,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-032",
+   "status": 200,
+   "content": "{\n  \"summary\": \"Sync service deletes local notes and causes data loss for unsynced offline edits after updating to 7.0.2\",\n  \"severity\": \"critical\",\n  \"component\": \"sync engine\",\n  \"version\": \"7.0.2\",\n  \"os\": \"windows\",\n  \"reproducible\": true\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 342,
+    "completion_tokens": 79,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.3743030840996653,
+   "ttft_content_s": 1.3743030840996653,
+   "total_s": 8.294198834104463,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-033",
+   "status": 200,
+   "content": "{\n  \"summary\": \"Minor cosmetic issue in dark mode where the Share button label on the toolbar is positioned a couple of pixels lower than other button labels.\",\n  \"severity\": \"low\",\n  \"component\": \"Toolbar's Share button label\",\n  \"reproducible\": true\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 302,
+    "completion_tokens": 64,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0390091252047569,
+   "ttft_content_s": 1.0390091252047569,
+   "total_s": 6.790225875098258,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-034",
+   "status": 200,
+   "content": "{\n  \"summary\": \"Full-text search returns zero results after upgrading from 2.3.0 to 2.4.1\",\n  \"severity\": \"medium\",\n  \"component\": \"search indexer\",\n  \"version\": \"2.4.1\",\n  \"os\": \"linux\",\n  \"reproducible\": true\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 345,
+    "completion_tokens": 79,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1948300830554217,
+   "ttft_content_s": 1.1948300830554217,
+   "total_s": 8.186450415989384,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-035",
+   "status": 200,
+   "content": "{\n  \"summary\": \"Payment screen froze during checkout, causing the order to never appear despite being charged.\",\n  \"severity\": \"high\",\n  \"component\": \"checkout\",\n  \"version\": \"4.12.0\",\n  \"os\": \"android\",\n  \"reproducible\": false\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 341,
+    "completion_tokens": 70,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2347071671392769,
+   "ttft_content_s": 1.2347071671392769,
+   "total_s": 7.619408042170107,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-036",
+   "status": 200,
+   "content": "{\n  \"summary\": \"Photos uploaded from the iPhone app are rotated 90 degrees on the website.\",\n  \"severity\": \"medium\",\n  \"component\": \"image upload\",\n  \"version\": \"5.6\",\n  \"os\": \"ios\",\n  \"reproducible\": true\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 325,
+    "completion_tokens": 68,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1396832910832018,
+   "ttft_content_s": 1.1396832910832018,
+   "total_s": 7.4052374579478055,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-037",
+   "status": 200,
+   "content": "{\n  \"summary\": \"Login sometimes fails with 'session expired' right after signing in, though retry usually resolves it.\",\n  \"severity\": \"medium\",\n  \"component\": \"login\",\n  \"reproducible\": false\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 321,
+    "completion_tokens": 52,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1516186250373721,
+   "ttft_content_s": 1.1516186250373721,
+   "total_s": 5.719500708859414,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-038",
+   "status": 200,
+   "content": "{\n  \"summary\": \"Passwords are written to the server log in plain text during login attempts.\",\n  \"severity\": \"critical\",\n  \"component\": \"logging\",\n  \"version\": \"5.0.0-rc2\",\n  \"os\": \"linux\",\n  \"reproducible\": true\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 328,
+    "completion_tokens": 71,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1360519579611719,
+   "ttft_content_s": 1.1360519579611719,
+   "total_s": 7.401273583061993,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-039",
+   "status": 200,
+   "content": "{\n  \"summary\": \"Calendar shows events one day early for users west of UTC\",\n  \"severity\": \"high\",\n  \"component\": \"calendar month view\",\n  \"version\": \"1.8.0\",\n  \"os\": \"windows\",\n  \"reproducible\": true\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 364,
+    "completion_tokens": 67,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2661800829228014,
+   "ttft_content_s": 1.2661800829228014,
+   "total_s": 7.40759487496689,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-040",
+   "status": 200,
+   "content": "{\n  \"summary\": \"FreeBSD 14 install script prints a warning about a missing optional dependency (libnotify) on servers where desktop notifications are not used.\",\n  \"severity\": \"low\",\n  \"component\": \"install script\",\n  \"version\": \"FreeBSD 14\",\n  \"os\": \"other\",\n  \"reproducible\": true\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 295,
+    "completion_tokens": 82,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.044004875002429,
+   "ttft_content_s": 1.044004875002429,
+   "total_s": 8.105834165820852,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-041",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"GREENLEAF GROCERS\",\n  \"date\": \"2026-04-11\",\n  \"total\": 13.50,\n  \"currency\": \"GBP\",\n  \"payment_method\": \"card\",\n  \"item_count\": 5\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 355,
+    "completion_tokens": 73,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2304435418918729,
+   "ttft_content_s": 1.2304435418918729,
+   "total_s": 7.7278046670835465,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-042",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"Corner Cup Café\",\n  \"date\": \"2026-06-07\",\n  \"total\": 7.95,\n  \"currency\": \"GBP\",\n  \"payment_method\": \"cash\",\n  \"item_count\": 3\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 336,
+    "completion_tokens": 69,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1679818329866976,
+   "ttft_content_s": 1.1679818329866976,
+   "total_s": 7.242501874919981,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-043",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"Quillby Books\",\n  \"total\": 42.10\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 290,
+    "completion_tokens": 25,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0305010839365423,
+   "ttft_content_s": 1.0305010839365423,
+   "total_s": 3.2581897920463234,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-044",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"BÄCKEREI SONNENKORN\",\n  \"date\": \"2026-03-14\",\n  \"total\": 8.30,\n  \"currency\": \"EUR\",\n  \"payment_method\": \"mobile\",\n  \"item_count\": 3\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 357,
+    "completion_tokens": 75,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2553355840500444,
+   "ttft_content_s": 1.2553355840500444,
+   "total_s": 8.246371208922938,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-045",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"Lantern Noodle House\",\n  \"date\": \"2026-09-19\",\n  \"total\": 64.0,\n  \"currency\": \"USD\",\n  \"payment_method\": \"card\",\n  \"item_count\": 4\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 347,
+    "completion_tokens": 70,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2051192498765886,
+   "ttft_content_s": 1.2051192498765886,
+   "total_s": 7.682825749972835,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-046",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"Hoshi Stationery, Shibuya store\",\n  \"date\": \"2026-02-27\",\n  \"total\": 2860,\n  \"currency\": \"JPY\",\n  \"payment_method\": \"card\",\n  \"item_count\": 3\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 340,
+    "completion_tokens": 74,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2092731660231948,
+   "ttft_content_s": 1.2092731660231948,
+   "total_s": 8.26743970811367,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-047",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"Vireo Garden Supply\",\n  \"date\": \"2026-03-22\",\n  \"total\": 72.0,\n  \"currency\": \"EUR\",\n  \"payment_method\": \"other\",\n  \"item_count\": 4\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 363,
+    "completion_tokens": 70,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.248210750054568,
+   "ttft_content_s": 1.248210750054568,
+   "total_s": 7.684555707965046,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-048",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"Hillside Apiary\",\n  \"date\": \"\",\n  \"total\": 15,\n  \"currency\": \"GBP\",\n  \"payment_method\": \"cash\",\n  \"item_count\": 0\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 288,
+    "completion_tokens": 58,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0255959159694612,
+   "ttft_content_s": 1.0255959159694612,
+   "total_s": 6.125479707960039,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-049",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"Ridgeline Outfitters, Store #112\",\n  \"date\": \"2026-05-30\",\n  \"total\": 187.58,\n  \"currency\": \"other\",\n  \"payment_method\": \"card\",\n  \"item_count\": 3\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 376,
+    "completion_tokens": 80,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.276365750003606,
+   "ttft_content_s": 1.276365750003606,
+   "total_s": 8.526386624900624,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-050",
+   "status": 200,
+   "content": "{\n  \"merchant\": \"Saffron Table\",\n  \"date\": \"2026-09-02\",\n  \"total\": 38.50,\n  \"currency\": \"other\",\n  \"payment_method\": \"other\",\n  \"item_count\": 0\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 299,
+    "completion_tokens": 70,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0340510420501232,
+   "ttft_content_s": 1.0340510420501232,
+   "total_s": 7.115490084048361,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-051",
+   "status": 200,
+   "content": "{\n  \"airline\": \"British Airways\",\n  \"flight_number\": \"BA117\",\n  \"from_airport\": \"LHR\",\n  \"to_airport\": \"JFK\",\n  \"date\": \"2026-05-12\",\n  \"passengers\": 1\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 326,
+    "completion_tokens": 75,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1477578750345856,
+   "ttft_content_s": 1.1477578750345856,
+   "total_s": 7.747751042013988,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-052",
+   "status": 200,
+   "content": "{\n  \"airline\": \"Lufthansa\",\n  \"flight_number\": \"LH400\",\n  \"from_airport\": \"FRA\",\n  \"to_airport\": \"JFK\",\n  \"date\": \"2026-06-03\",\n  \"passengers\": 2\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 348,
+    "completion_tokens": 77,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.1913809159304947,
+   "ttft_content_s": 1.1913809159304947,
+   "total_s": 7.7766923329327255,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-053",
+   "status": 200,
+   "content": "{\n  \"airline\": \"UA\",\n  \"flight_number\": \"914\",\n  \"date\": \"2026-02-09\",\n  \"passengers\": 1\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 303,
+    "completion_tokens": 49,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0393824169877917,
+   "ttft_content_s": 1.0393824169877917,
+   "total_s": 5.211069207871333,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-054",
+   "status": 200,
+   "content": "{\n  \"airline\": \"Aer Lingus EI\",\n  \"flight_number\": \"EI 203\",\n  \"from_airport\": \"MAN\",\n  \"to_airport\": \"DUB\",\n  \"date\": \"2026-08-28\",\n  \"passengers\": 2\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 304,
+    "completion_tokens": 77,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0666487091220915,
+   "ttft_content_s": 1.0666487091220915,
+   "total_s": 7.7971689170226455,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-055",
+   "status": 200,
+   "content": "{\n  \"airline\": \"KLM\",\n  \"flight_number\": \"KL1008\",\n  \"from_airport\": \"AMS\",\n  \"to_airport\": \"LHR\",\n  \"date\": \"2026-02-14\",\n  \"passengers\": 2\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 341,
+    "completion_tokens": 75,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.2053785838652402,
+   "ttft_content_s": 1.2053785838652402,
+   "total_s": 7.689756624866277,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-056",
+   "status": 200,
+   "content": "{\n  \"airline\": \"Singapore Airlines\",\n  \"flight_number\": \"SQ322\",\n  \"from_airport\": \"SIN\",\n  \"to_airport\": \"LHR\",\n  \"date\": \"2026-04-30\",\n  \"passengers\": 1\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 319,
+    "completion_tokens": 74,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0584635001141578,
+   "ttft_content_s": 1.0584635001141578,
+   "total_s": 7.308960790978745,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-057",
+   "status": 200,
+   "content": "{\n  \"flight_number\": \"QF1\",\n  \"date\": \"2026-08-01\",\n  \"passengers\": 1\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 284,
+    "completion_tokens": 39,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0456022501457483,
+   "ttft_content_s": 1.0456022501457483,
+   "total_s": 4.2531862501055,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-058",
+   "status": 200,
+   "content": "{\n  \"airline\": \"Air Canada\",\n  \"flight_number\": \"AC856\",\n  \"from_airport\": \"YYZ\",\n  \"to_airport\": \"LHR\",\n  \"date\": \"2026-10-11\",\n  \"passengers\": 1\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 308,
+    "completion_tokens": 75,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0515437081921846,
+   "ttft_content_s": 1.0515437081921846,
+   "total_s": 7.39920570817776,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-059",
+   "status": 200,
+   "content": "{\n  \"airline\": \"IB\",\n  \"flight_number\": \"IB3166\",\n  \"from_airport\": \"MAD\",\n  \"to_airport\": \"LIS\",\n  \"date\": \"2026-07-20\",\n  \"passengers\": 4\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 326,
+    "completion_tokens": 74,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.168001167010516,
+   "ttft_content_s": 1.168001167010516,
+   "total_s": 7.588856125017628,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-060",
+   "status": 200,
+   "content": "{\n  \"airline\": \"easyJet\",\n  \"flight_number\": \"U2 8341\",\n  \"from_airport\": \"BRS\",\n  \"date\": \"2026-12-06\",\n  \"passengers\": 1\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 293,
+    "completion_tokens": 66,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0392477919813246,
+   "ttft_content_s": 1.0392477919813246,
+   "total_s": 6.90753583307378,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-061",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Senior Backend Engineer\",\n  \"company\": \"Lattice Bloom\",\n  \"city\": \"Berlin\",\n  \"work_mode\": \"hybrid\",\n  \"salary_min\": 75000,\n  \"salary_max\": 90000\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 288,
+    "completion_tokens": 70,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0441360000986606,
+   "ttft_content_s": 1.0441360000986606,
+   "total_s": 7.3937434169929475,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-062",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Product Designer\",\n  \"company\": \"Fernvale Studio\",\n  \"city\": \"Manchester\",\n  \"work_mode\": \"onsite\",\n  \"salary_min\": 60000,\n  \"salary_max\": 70000\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 299,
+    "completion_tokens": 71,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0238926250021905,
+   "ttft_content_s": 1.0238926250021905,
+   "total_s": 7.090549207990989,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-063",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Developer Advocate\",\n  \"company\": \"Tessellate\",\n  \"work_mode\": \"remote\",\n  \"salary_min\": 0,\n  \"salary_max\": 0\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 279,
+    "completion_tokens": 53,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9918762918096036,
+   "ttft_content_s": 0.9918762918096036,
+   "total_s": 5.416432458907366,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-064",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Warehouse Operations Supervisor\",\n  \"company\": \"Northbay Distribution\",\n  \"city\": \"Toronto\",\n  \"work_mode\": \"onsite\",\n  \"salary_min\": 62000,\n  \"salary_max\": 71000\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 291,
+    "completion_tokens": 72,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0324143751058728,
+   "ttft_content_s": 1.0324143751058728,
+   "total_s": 6.832289458019659,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-065",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Data Analyst\",\n  \"company\": \"Quarry Lane Analytics\",\n  \"city\": \"Bristol\",\n  \"work_mode\": \"hybrid\",\n  \"salary_min\": 42000,\n  \"salary_max\": 50000\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 310,
+    "completion_tokens": 71,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0628326660953462,
+   "ttft_content_s": 1.0628326660953462,
+   "total_s": 6.6643793331459165,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-066",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Office Manager\",\n  \"company\": \"Marlowe & Pike\",\n  \"city\": \"Edinburgh\",\n  \"work_mode\": \"hybrid\",\n  \"salary_min\": 0,\n  \"salary_max\": 0\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 252,
+    "completion_tokens": 64,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9039325001649559,
+   "ttft_content_s": 0.9039325001649559,
+   "total_s": 6.959770000074059,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-067",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Site Reliability Engineer\",\n  \"company\": \"Cobaltline\",\n  \"work_mode\": \"remote\",\n  \"salary_min\": 130000,\n  \"salary_max\": 155000\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 294,
+    "completion_tokens": 64,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0555941660422832,
+   "ttft_content_s": 1.0555941660422832,
+   "total_s": 6.571550083113834,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-068",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Head Chef\",\n  \"company\": \"The Copper Kettle\",\n  \"city\": \"Bath\",\n  \"work_mode\": \"onsite\",\n  \"salary_min\": 38000,\n  \"salary_max\": 42000\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 286,
+    "completion_tokens": 72,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0356633751653135,
+   "ttft_content_s": 1.0356633751653135,
+   "total_s": 7.090243708109483,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-069",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Staff Machine Learning Engineer\",\n  \"company\": \"Halcyon Robotics\",\n  \"city\": \"San Francisco\",\n  \"work_mode\": \"hybrid\",\n  \"salary_min\": 140000,\n  \"salary_max\": 165000\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 285,
+    "completion_tokens": 75,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0231996250804514,
+   "ttft_content_s": 1.0231996250804514,
+   "total_s": 7.813013083068654,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-070",
+   "status": 200,
+   "content": "{\n  \"job_title\": \"Junior UX Designer\",\n  \"company\": \"Pinewood Labs\",\n  \"work_mode\": \"onsite\"\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 261,
+    "completion_tokens": 37,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.951263542054221,
+   "ttft_content_s": 0.951263542054221,
+   "total_s": 4.227932249894366,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-071",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Shakshuka\",\n  \"servings\": 2,\n  \"prep_minutes\": 10,\n  \"cook_minutes\": 20,\n  \"vegetarian\": true,\n  \"ingredients\": [\n    \"olive oil\",\n    \"onion\",\n    \"red pepper\",\n    \"garlic\",\n    \"cumin\",\n    \"smoked paprika\",\n    \"chopped tomatoes\",\n    \"eggs\",\n    \"salt\",\n    \"coriander\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 285,
+    "completion_tokens": 124,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.006546291988343,
+   "ttft_content_s": 1.006546291988343,
+   "total_s": 12.475202834000811,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-072",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Sunday roast chicken with lemon and thyme\",\n  \"servings\": 4,\n  \"prep_minutes\": 30,\n  \"cook_minutes\": 75,\n  \"vegetarian\": false,\n  \"ingredients\": [\n    \"chicken\",\n    \"lemons\",\n    \"thyme\",\n    \"garlic\",\n    \"butter\",\n    \"potatoes\",\n    \"carrots\",\n    \"salt\",\n    \"black pepper\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 272,
+    "completion_tokens": 116,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9779972091782838,
+   "ttft_content_s": 0.9779972091782838,
+   "total_s": 11.417988042114303,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-073",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Banana Bread\",\n  \"ingredients\": [\n    \"bananas\",\n    \"butter\",\n    \"light brown sugar\",\n    \"egg\",\n    \"vanilla extract\",\n    \"plain flour\",\n    \"bicarbonate of soda\",\n    \"salt\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 282,
+    "completion_tokens": 71,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0373523749876767,
+   "ttft_content_s": 1.0373523749876767,
+   "total_s": 7.070655459072441,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-074",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Weeknight lentil dal\",\n  \"servings\": 4,\n  \"prep_minutes\": 10,\n  \"cook_minutes\": 30,\n  \"vegetarian\": true,\n  \"ingredients\": [\n    \"red lentils\",\n    \"vegetable stock\",\n    \"turmeric\",\n    \"salt\",\n    \"onion\",\n    \"garlic\",\n    \"ginger\",\n    \"cumin seeds\",\n    \"ghee\",\n    \"lime\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 285,
+    "completion_tokens": 122,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0513598329853266,
+   "ttft_content_s": 1.0513598329853266,
+   "total_s": 12.00214866688475,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-075",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Honey-soy glazed salmon\",\n  \"servings\": 2,\n  \"prep_minutes\": 10,\n  \"cook_minutes\": 15,\n  \"vegetarian\": false,\n  \"ingredients\": [\n    \"salmon fillets\",\n    \"soy sauce\",\n    \"honey\",\n    \"garlic clove\",\n    \"sesame oil\",\n    \"spring onions\",\n    \"sesame seeds\",\n    \"steamed rice\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 274,
+    "completion_tokens": 118,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0174188329838216,
+   "ttft_content_s": 1.0174188329838216,
+   "total_s": 11.828104582848027,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-076",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Quick chickpea and spinach curry\",\n  \"ingredients\": [\n    \"onion\",\n    \"garlic\",\n    \"curry paste\",\n    \"chickpeas\",\n    \"coconut milk\",\n    \"spinach\",\n    \"lemon juice\"\n  ],\n  \"vegetarian_friendly\": true\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 261,
+    "completion_tokens": 80,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9605109591502696,
+   "ttft_content_s": 0.9605109591502696,
+   "total_s": 8.120341666974127,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-077",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Classic French omelette\",\n  \"servings\": 1,\n  \"prep_minutes\": 5,\n  \"cook_minutes\": 3,\n  \"vegetarian\": true,\n  \"ingredients\": [\n    \"eggs\",\n    \"salt\",\n    \"butter\",\n    \"chives\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 280,
+    "completion_tokens": 82,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0226132499519736,
+   "ttft_content_s": 1.0226132499519736,
+   "total_s": 8.642928166082129,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-078",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Slow-cooked beef ragù\",\n  \"servings\": 6,\n  \"prep_minutes\": 20,\n  \"cook_minutes\": 3,\n  \"vegetarian\": false,\n  \"ingredients\": [\n    \"beef chuck\",\n    \"olive oil\",\n    \"onion\",\n    \"carrot\",\n    \"celery\",\n    \"garlic\",\n    \"tomato purée\",\n    \"red wine\",\n    \"chopped tomatoes\",\n    \"beef stock\",\n    \"bay leaves\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 267,
+    "completion_tokens": 135,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9891304590273649,
+   "ttft_content_s": 0.9891304590273649,
+   "total_s": 13.224328292068094,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-079",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Sheet-pan halloumi and vegetables\",\n  \"servings\": 3,\n  \"prep_minutes\": 15,\n  \"cook_minutes\": 50,\n  \"vegetarian\": true,\n  \"ingredients\": [\n    \"courgette\",\n    \"red onion\",\n    \"cherry tomatoes\",\n    \"peppers\",\n    \"olive oil\",\n    \"dried oregano\",\n    \"halloumi\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 274,
+    "completion_tokens": 112,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 1.0009212500881404,
+   "ttft_content_s": 1.0009212500881404,
+   "total_s": 11.156196333933622,
+   "error": null,
+   "constrained": null
+  },
+  {
+   "family": "extraction",
+   "item": "ext-080",
+   "status": 200,
+   "content": "{\n  \"dish\": \"Roasted carrot and ginger soup\",\n  \"ingredients\": [\n    \"carrots\",\n    \"onion\",\n    \"olive oil\",\n    \"ginger\",\n    \"vegetable stock\",\n    \"crème fraîche\",\n    \"salt\",\n    \"pepper\"\n  ]\n}",
+   "reasoning": "",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 257,
+    "completion_tokens": 77,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "ttft_s": 0.9639818749856204,
+   "ttft_content_s": 0.9639818749856204,
+   "total_s": 7.912447749869898,
+   "error": null,
+   "constrained": null
+  }
+ ]
+}
