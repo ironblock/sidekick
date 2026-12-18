@@ -55,6 +55,11 @@ out=$(cd -P -- "$out" >/dev/null && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 none=file:///nonexistent
+# A file:// URL for absolute path $1, with the characters a URL gives
+# meaning to (%, space, #, ?) percent-encoded; curl decodes them.
+file_url() {
+    printf 'file://%s' "$(printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/#/%23/g' -e 's/?/%3F/g')"
+}
 
 # Intel macOS: nuget.org only.
 SIDEKICK_ORT_NUGET_URL=https://api.nuget.org/v3-flatcontainer SIDEKICK_ORT_MIRROR_URL=$none \
@@ -72,7 +77,7 @@ fi
 cp "$work/$pkg" "$out/"
 
 # Apple silicon: Microsoft's archive, from <archives dir> only.
-SIDEKICK_ORT_MIRROR_URL=file://$archives SIDEKICK_ORT_ARCHIVE_URL=$none \
+SIDEKICK_ORT_MIRROR_URL="$(file_url "$archives")" SIDEKICK_ORT_ARCHIVE_URL=$none \
     "$fetch" "$work" osx-arm64 >/dev/null
 cp "$work/onnxruntime-osx-arm64-1.28.3.tgz" "$out/"
 
@@ -96,7 +101,7 @@ done
 
 # The mirror alone must serve every platform.
 for platform in osx-arm64 osx-x86_64 linux-x64 linux-aarch64; do
-    SIDEKICK_ORT_NUGET_URL=$none SIDEKICK_ORT_ARCHIVE_URL=$none SIDEKICK_ORT_MIRROR_URL=file://$out \
+    SIDEKICK_ORT_NUGET_URL=$none SIDEKICK_ORT_ARCHIVE_URL=$none SIDEKICK_ORT_MIRROR_URL="$(file_url "$out")" \
         "$fetch" "$work/check" "$platform" >/dev/null 2>&1 \
         || { echo "the mirror in $out doesn't serve $platform" >&2; exit 1; }
 done

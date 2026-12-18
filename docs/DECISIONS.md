@@ -3002,13 +3002,15 @@ The libraries are unchanged, so builds are byte-identical to 0.17.x.
   1.28.3. 1.23.2 and 1.28.3 contain no telemetry client.
 - **sidekick turns ONNX Runtime's telemetry off** (`with_telemetry(false)`,
   ONNX Runtime's `DisableTelemetryEvents`) for whatever runtime it loads,
-  including one named by `onnx_runtime` or `ORT_DYLIB_PATH`. Whether that
-  keeps a 1.29 or later build from recording or sending anything hasn't
-  been verified (those builds also read an `ORT_DISABLE_TELEMETRY`
-  environment variable), so pointing sidekick at one isn't recommended.
+  including one named by `onnx_runtime` or `ORT_DYLIB_PATH`. Those builds
+  also name an `ORT_DISABLE_TELEMETRY` environment variable among their
+  telemetry client's strings, so sidekickd sets it to `1`, unless it is
+  already set, before it starts any thread. Whether either keeps a 1.29 or
+  later build from recording or sending anything hasn't been verified, so
+  pointing sidekick at one isn't recommended.
 - A new set of pins gets a new mirror tag, and the old release stays for
-  the builds that name it. The pins, and where each came from, are in the
-  fetch script's header.
+  the builds that name it. The pins are in the fetch script's
+  per-platform `case` block, and where each came from is in its header.
 
 ## D41 — The nli format: NLI cross-encoders as zero-shot classifiers
 A natural-language-inference cross-encoder reads a (premise, hypothesis)

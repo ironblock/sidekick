@@ -11,36 +11,41 @@
 # machine's). Intel macOS is pinned to 1.23.2, the last release Microsoft
 # built for it; the others to 1.28.3.
 #
-# Where it comes from (D40):
-# - osx-x86_64: Microsoft's Microsoft.ML.OnnxRuntime 1.23.2 package on
-#   nuget.org, where a published version can't change. Its
+# Where it comes from (D40), each source tried in order when the one before
+# fails or serves anything but the pinned bytes:
+# - osx-x86_64 (1.23.2): first, Microsoft's Microsoft.ML.OnnxRuntime 1.23.2
+#   package on nuget.org, where a published version can't change (its
 #   runtimes/osx-x64/native/libonnxruntime.dylib is byte-identical to the
-#   library of Microsoft's onnxruntime-osx-x86_64-1.23.2.tgz, pinned before.
-# - osx-arm64, linux-x64, linux-aarch64: 1.28.3, which NuGet doesn't carry
-#   (and NuGet's later builds carry Microsoft's telemetry client, D40).
-#   Microsoft's own archives for it have been offline since
-#   github.com/microsoft/onnxruntime started returning 404 on 2026-11-17
-#   (https://github.com/ironblock/sidekick/issues/223).
-# Fallbacks, tried in order when a source fails or serves anything but the
-# pinned bytes:
-# - sidekick's mirror release (MIRROR_TAG below), an immutable release
-#   holding NuGet's 1.23.2 package; Microsoft's onnxruntime-osx-arm64-1.28.3.tgz;
-#   and for Linux, whose archives sidekick has no copy of, the library,
-#   LICENSE and ThirdPartyNotices.txt that sidekick v0.17.0's archives
-#   carry, unmodified (tools/make_onnxruntime_mirror.sh builds them);
-# - for 1.28.3 only, sidekick's v0.17.0 release archives themselves, which
-#   bundle those three files as release.yml copied them, unmodified and not
-#   re-signed, out of Microsoft's sha256-verified archives:
+#   library of Microsoft's onnxruntime-osx-x86_64-1.23.2.tgz, pinned
+#   before); then the same package from sidekick's mirror release
+#   (MIRROR_TAG below), an immutable GitHub release.
+# - osx-arm64 (1.28.3): first, sidekick's mirror release, which holds
+#   Microsoft's onnxruntime-osx-arm64-1.28.3.tgz; then sidekick v0.17.0's
+#   release archive.
+# - linux-x64 and linux-aarch64 (1.28.3): first, sidekick's mirror release,
+#   which holds the library, LICENSE and ThirdPartyNotices.txt of sidekick
+#   v0.17.0's archive, unmodified (sidekick has no copy of Microsoft's Linux
+#   archives); then sidekick v0.17.0's release archive itself.
+# NuGet doesn't carry 1.28.3, and its later builds carry Microsoft's
+# telemetry client (D40). Microsoft's own archives have been offline since
+# github.com/microsoft/onnxruntime started returning 404 on 2026-11-17
+# (https://github.com/ironblock/sidekick/issues/223). The v0.17.0 archives
+# bundle the three files as release.yml copied them, unmodified and not
+# re-signed, out of Microsoft's sha256-verified archives:
 #
 #   platform       version  onnxruntime-<platform>-<version>.tgz sha256
 #   osx-arm64      1.28.3   c436bd9f47dbce6f6311ccc21de97f829b3c862c09d24aa321958cb72f0a1d32
 #   linux-x64      1.28.3   db14e4863bd37893fc59729d986ab2a0d043d10b7d44da1913c4982b7e3d009c
 #   linux-aarch64  1.28.3   6c6b1ae96d7b0be9f555092857c6a4f2b0b5587a5298d732d9e52e8253038ce7
 #
+# tools/make_onnxruntime_mirror.sh builds the mirror release's assets.
+#
 # Every download is checked against its pinned sha256 before it is used or
 # opened, and the extracted library, LICENSE and ThirdPartyNotices.txt
-# against theirs on every run: a mismatch fails, and nothing unverified is
-# used. The libraries are the ones sidekick 0.17.0 ships, byte for byte.
+# against theirs before they are moved into place. On every run, a folder
+# already in place is checked the same way, and fetched again if any file
+# doesn't match: nothing unverified is used. The libraries are the ones
+# sidekick 0.17.0 ships, byte for byte.
 # The package's pin was computed from the nuget.org download and agrees with
 # the SHA512 nuget.org's catalog publishes for it; the v0.17.0 archives'
 # pins are the GitHub release's asset digests.
@@ -66,7 +71,9 @@ fi
 # Per platform: the version; the sha256 of the library, its LICENSE and its
 # ThirdPartyNotices.txt; and the sources' own pins: NuGet's package (pkg_sha)
 # or Microsoft's archive in the mirror (tgz_sha), and sidekick v0.17.0's
-# archive for the target (target, archive_sha).
+# archive for the target (target, archive_sha). Set empty first, so a
+# variable from the environment can't stand in for one a platform lacks.
+pkg_sha= tgz_sha= target= archive_sha=
 case "$platform" in
     osx-x86_64) VERSION=1.23.2
         pkg_sha=25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a
@@ -107,12 +114,20 @@ sha256() {
     fi
 }
 
-check() {
-    got=$(sha256 "$1")
-    if [ "$got" != "$2" ]; then
-        echo "$1: sha256 $got, expected $2" >&2
-        exit 1
-    fi
+# Print each of the library, LICENSE and ThirdPartyNotices.txt under $1
+# (a folder laid out as $name) that is missing or doesn't match its pin;
+# fail if any is.
+mismatches() {
+    bad=0
+    for f in "lib/$lib $lib_sha" "LICENSE $lic_sha" "ThirdPartyNotices.txt $tpn_sha"; do
+        file=$1/${f% *} want=${f#* }
+        got=$(sha256 "$file" 2>/dev/null || true)
+        if [ "$got" != "$want" ]; then
+            echo "$file: sha256 ${got:-(missing)}, expected $want" >&2
+            bad=1
+        fi
+    done
+    return $bad
 }
 
 # Download $1 to $2 only if its sha256 is $3; a file already at $2 is kept
@@ -147,7 +162,7 @@ from_nuget() { # $1: the URL of the directory holding the package
         mv "$tmp/LICENSE" "$tmp/ThirdPartyNotices.txt" "$tmp/$name/"
 }
 from_mirror_1283() {
-    if [ -n "${tgz_sha:-}" ]; then
+    if [ -n "$tgz_sha" ]; then
         fetch_verified "$mirror_url/$name.tgz" "$dest/$name.tgz" "$tgz_sha" || return 1
         tar -xzf "$dest/$name.tgz" -C "$tmp" "$name/lib/$lib" "$name/LICENSE" "$name/ThirdPartyNotices.txt"
     else
@@ -171,28 +186,32 @@ fresh() {
 }
 
 mkdir -p "$dest"
-# Extract beside, then move into place, so an interrupted run never leaves
-# a half-extracted directory that looks finished.
+# Fetch and check beside, then move into place, so an interrupted or failed
+# run never leaves a folder that looks finished, and remove the working
+# folder however the script exits. Two runs into the same <dest dir> at once
+# share it and can collide; run one at a time.
+tmp=$dest/.$name.tmp
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+if [ -d "$dest/$name" ] && ! mismatches "$dest/$name"; then
+    echo "$dest/$name doesn't match its pins; fetching it again" >&2
+    rm -rf "$dest/$name"
+fi
 if [ ! -d "$dest/$name" ]; then
-    tmp=$dest/.$name.tmp
     fresh
     if [ "$VERSION" = 1.23.2 ]; then
         if ! from_nuget "$nuget_url/microsoft.ml.onnxruntime/$VERSION"; then
             echo "NuGet failed; trying sidekick's mirror release ($MIRROR_TAG)" >&2
             fresh
-            from_nuget "$mirror_url" || { rm -rf "$tmp"; exit 1; }
+            from_nuget "$mirror_url" || exit 1
         fi
     elif ! from_mirror_1283; then
         echo "sidekick's mirror release ($MIRROR_TAG) failed; trying sidekick v0.17.0's archive" >&2
         fresh
-        from_v0170 || { rm -rf "$tmp"; exit 1; }
+        from_v0170 || exit 1
     fi
+    mismatches "$tmp/$name" || exit 1
     chmod 755 "$tmp/$name/lib/$lib"
-    check "$tmp/$name/lib/$lib" "$lib_sha"
     mv "$tmp/$name" "$dest/$name"
-    rm -rf "$tmp"
 fi
-check "$dest/$name/lib/$lib" "$lib_sha"
-check "$dest/$name/LICENSE" "$lic_sha"
-check "$dest/$name/ThirdPartyNotices.txt" "$tpn_sha"
 echo "$(cd -P -- "$dest/$name/lib" >/dev/null && pwd)/$lib"
