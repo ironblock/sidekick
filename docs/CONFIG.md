@@ -145,7 +145,7 @@ A flag overrides the config file.
 | `--revision <rev>` | A branch, tag or commit. Default: the published revision the ledger records, else `main`. |
 | `--no-hf` | Download with sidekickd's own downloader even when the `hf` CLI is installed. |
 | `--ledger <file>` | Verify against this checksum ledger instead of the one built into sidekickd. |
-| `--force` | Replace a model directory that `sidekickd fetch` didn't install. |
+| `--force` | Replace a model directory that `sidekickd fetch` didn't install, or one whose files were edited or added to since it did. |
 | `--no-warm` | Don't compile the installed Core ML buckets. |
 
 **`sidekickd warm [<model>…]`** compiles Core ML buckets ahead of requests

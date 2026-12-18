@@ -114,17 +114,50 @@ repository or revision (a build not published yet needs `--repo`).
 - **Every file is verified** against the Hub's hash for it and against
   sidekick's checksum ledger, which is built into sidekickd. A file that
   matches neither is refused.
-- **The model directory is hard links to the cached files,** so the model
-  takes no more disk than the cache does, and deleting either one leaves
-  the other whole. Not symlinks, as a Hugging Face snapshot's are: a
-  program whose files link out of its directory can run off the ANE
-  without an error
+- **The model directory is hard links to the cached files,** except for
+  the text files below, which are copies. So the model takes no more disk
+  than the cache does, and deleting either one leaves the other whole.
+  Not symlinks, as a Hugging Face snapshot's are: a program whose files
+  link out of its directory can run off the ANE without an error
   ([design/coreml-cache.md](design/coreml-cache.md#symlinks-and-the-fallback-loader)).
   Where the cache is on another volume, the files are copied.
+- **The files you might edit are copies:** the manifest, which fetch
+  writes, and every `.json`, `.toml`, `.jinja` and `.txt` file outside the
+  compiled programs (the tokenizer, a chat model's
+  `chat_template.jinja`). A hard link is the cache's own file, so editing
+  one in place would edit the cache too. The weights and every file
+  inside a `.mlmodelc` program stay hard links: don't edit those.
+- **A re-fetch keeps your edits unless you pass `--force`.** fetch
+  replaces a directory it installed, but first checks it against
+  `fetch.toml`: it hashes the manifest and the copied text files, and
+  compares each hard-linked file's size, hashing it too if it was
+  modified after `fetch.toml` was. If a file was edited, or one was
+  added, fetch refuses before downloading and names each one; copy what
+  you want to keep, then fetch again with `--force`. A deleted file isn't
+  a change it keeps. Finder's `.DS_Store` is ignored, but any other file
+  fetch didn't install counts as added, macOS's `._*` files and an
+  editor's backup or swap files included: delete them, or pass `--force`.
+  Settings the daemon config takes per model (`[models."<id>"]`, such as
+  `request_timeout_secs` and `compute_units`) survive any re-fetch, so
+  they belong there rather than in the manifest
+  ([CONFIG.md](CONFIG.md#per-model-settings)).
+- **What the check can't see:** an edit to a hard-linked file that keeps
+  its size, when `fetch.toml` was modified after the edit. The check's
+  baseline is `fetch.toml`'s own modification time, so touching
+  `fetch.toml`, or copying the directory without keeping modification
+  times (`cp -R` without `-p`), can hide such an edit.
+- **An install by sidekickd 0.17.1 or earlier** has a `fetch.toml` that
+  doesn't record the manifest. fetch checks that manifest against the
+  one the older fetch wrote: the published manifest of the checksum
+  ledger's build, or the manifest at the recorded commit, read from the
+  Hugging Face cache and rewritten for the recorded buckets. If the cache
+  no longer holds that commit and the ledger doesn't record the build,
+  the manifest can't be checked, and fetch refuses until `--force`.
 - **`--buckets` fetches part of a Core ML build,** and writes the manifest
   for exactly those buckets; `--variant` picks a build (`fp16`,
   `fp16-max2048`) when a repository has several. `fetch.toml` in the model
-  directory records the repository, the commit and every file's sha256.
+  directory records the repository, the commit and every file's sha256,
+  the manifest's as written included.
 - **A Core ML build is compiled once installed:** fetch loads each bucket
   it installed, on the compute units the daemon will serve it on, so that
   the first requests don't wait on Core ML's compile ([D52](DECISIONS.md#d52--warm-core-mls-compile-cache-before-requests-need-it)). `--no-warm`
@@ -333,7 +366,8 @@ everything else the machine runs):
   keeps one weights file for all its buckets, so it takes about its
   weights' size on disk however many buckets it has; an older build keeps
   one per bucket. A model installed by `sidekickd fetch` is hard links into the
-  Hugging Face cache, so the two together take that space once.
+  Hugging Face cache, so the two together take that space once. Its small
+  text files are copies, which on APFS share their space until edited.
 - **Core ML's compile cache.** Each bucket compiled on a compute path adds
   about its weights' size again, in a cache that is safe to delete for the
   GPU and the CPU, and that users can't delete for the ANE

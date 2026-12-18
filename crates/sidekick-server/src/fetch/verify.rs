@@ -55,6 +55,11 @@ pub fn hash_file(path: &Path, git_sha1: bool) -> std::io::Result<FileDigest> {
     Ok(FileDigest { size, sha256: hex(&sha256.finalize()), git_sha1: sha1.map(|h| hex(&h.finalize())) })
 }
 
+/// The sha256 of `bytes`, in hex.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -192,6 +197,7 @@ mod tests {
         assert_eq!(d.sha256, "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03");
         assert_eq!(d.git_sha1.as_deref(), Some("ce013625030ba8dba906f756967f9e9ca394464a"));
         assert_eq!(hash_file(&path, false).unwrap().git_sha1, None);
+        assert_eq!(sha256_hex(b"hello\n"), d.sha256);
 
         assert!(check_etag("f", "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03", &d).is_ok());
         assert!(check_etag("f", "ce013625030ba8dba906f756967f9e9ca394464a", &d).is_ok());
