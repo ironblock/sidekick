@@ -100,11 +100,19 @@ mod loader {
         // ort turns ONNX Runtime's telemetry on unless told otherwise, and
         // Microsoft's builds from 1.29 on carry an uploader for it (D40):
         // a local daemon sends nothing, whichever runtime it is pointed at.
-        ort::init_from(&library)
+        let committed = ort::init_from(&library)
             .map_err(|e| format!("can't load ONNX Runtime: {e}"))?
             .with_name("sidekick")
             .with_telemetry(false)
             .commit();
+        // False only if something set up ort's environment before this
+        // once-per-process load, which nothing in sidekick does.
+        debug_assert!(committed, "ort's environment was set up before load_runtime");
+        if !committed {
+            tracing::warn!(
+                "ONNX Runtime's environment was already set up, so sidekick's settings (telemetry off) may not apply"
+            );
+        }
         let pinned_minor = PINNED_VERSION.rsplit_once('.').map_or(PINNED_VERSION, |(m, _)| m);
         let warning = (!version.starts_with(&format!("{pinned_minor}.")))
             .then(|| format!("ONNX Runtime {version} loaded; sidekick is tested with {PINNED_VERSION}"));

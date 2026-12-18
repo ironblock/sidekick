@@ -94,8 +94,14 @@ fn version() -> &'static str {
     Box::leak(text.into_boxed_str())
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
+    // Before the Tokio runtime starts any thread, so nothing reads the
+    // environment while it changes (D40).
+    sidekick_embed::onnx::disable_telemetry_env();
+    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(run())
+}
+
+async fn run() -> anyhow::Result<()> {
     let args = Args::from_arg_matches(&Args::command().version(version()).get_matches())?;
     // The daemon's warm-up process reports on stdout, so it logs to stderr,
     // which is the daemon's.

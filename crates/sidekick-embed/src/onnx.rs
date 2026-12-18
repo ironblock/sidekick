@@ -15,8 +15,9 @@
 //! runtime, and the daemon skips every `onnx` manifest with the reason.
 
 pub use sidekick_onnx::{
-    default_intra_op_threads, default_threads, detected_cores, load_runtime, runtime_state, DetectedCores,
-    RuntimeInfo, RuntimeSource, FALLBACK_INTRA_OP_THREADS, MAX_DEFAULT_INTRA_OP_THREADS, PINNED_VERSION,
+    default_intra_op_threads, default_threads, detected_cores, disable_telemetry_env, load_runtime, runtime_state,
+    DetectedCores, RuntimeInfo, RuntimeSource, DISABLE_TELEMETRY_ENV, FALLBACK_INTRA_OP_THREADS,
+    MAX_DEFAULT_INTRA_OP_THREADS, PINNED_VERSION,
 };
 
 /// Whether this build has the ONNX Runtime backend (the `onnx` feature).
