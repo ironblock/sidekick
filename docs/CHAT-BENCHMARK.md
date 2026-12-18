@@ -152,19 +152,22 @@ MiniCPM5-2B controls. It ran with thinking off; with thinking on, with
 4,096 tokens of headroom over each family's limit (5 of 400 requests still
 reached the limit while thinking, with no answer); and with thinking capped
 at 512 tokens (budget forcing, as for K2-Horizon). No reply contained a
-control token, the identity line or Chinese text, except one capped
-extraction reply that, after the forced close, went on reasoning and
-closed the block a second time (the scorer takes the answer after the last
-closing tag). The Mac went into maintenance sleep 101 times, for 5.4 hours
-in all, during the thinking-on prompt-only row. Request times come from a
-clock that stops during sleep, so the sleep itself isn't counted, but 25 of
-that row's 400 requests decoded at under 10 tokens/s against a median of
-13.5, so its slowest latencies may be high; its medians, and every other
-row, are unaffected. Their titles' embedding similarity
-comes from bge-small-en-v1.5 in PyTorch (fp32, CLS pooling), the reference
-sidekick's build is graded against, rather than from sidekickd; on the 13
-committed rows that have the metric it gives values within 0.0003 of
-sidekickd's.
+control token, the identity line or Chinese text the prompt didn't ask
+for, except one capped extraction reply that, after the forced close, went
+on reasoning and closed the block a second time (the scorer takes the
+answer after the last closing tag). The Mac went into maintenance sleep 101
+times, for 5.4 hours in all, during the thinking-on prompt-only row.
+Request times come from a clock that stops during sleep, but the sleep
+still slowed that row's first 25 requests, all of them titles (under 10
+tokens/s against a median of 13.5), so its titles latency is unreliable,
+median included: on the 73 titles whose thinking is the same uncapped and
+capped, the median time to the first answer token is 26.2 s uncapped
+against 21.3 s capped, about 5 s high. Its other families agree with the
+capped row's per-item times, and the other rows saw no sleep. The
+Nanbeige rows' title embedding similarity comes from bge-small-en-v1.5 in
+PyTorch (fp32, CLS pooling), the reference sidekick's build is graded
+against, rather than from sidekickd; on the 13 committed rows that have
+the metric it gives values within 0.0003 of sidekickd's.
 
 Decoding is greedy for every open model. Foundation Models gets
 `temperature: 0`. mlx_lm.server reuses a cached prompt prefix between
@@ -586,9 +589,10 @@ against 47). Both models ran on the same bf16 PyTorch stack with the same
 requests, so the gap is the model's, not something a conversion would
 change.
 
-**Nanbeige4.3-3B beats MiniCPM5-2B on tags and extraction only with its
-thinking, at 20–40 s a request.** Paired with MiniCPM5-2B on the same
-PyTorch stack (the open-model control table in [Results](#results)):
+**Nanbeige4.3-3B extracts better than MiniCPM5-2B with thinking off, but
+keeps to formats only with its thinking on, at 20–40 s a request.** Paired
+with MiniCPM5-2B on the same PyTorch stack (the open-model control table in
+[Results](#results)):
 
 - Thinking off, it extracts better (96% field accuracy, +8 points, +4 to
   +12; 74% of items exactly right against 55%) and recalls more free-form
@@ -600,8 +604,9 @@ PyTorch stack (the open-model control table in [Results](#results)):
   31 of 80 extraction replies are fenced and 8 are schema-invalid, with
   `null` for fields the prompt says to leave out. Constrained decoding
   makes its JSON valid and keeps it ahead on extraction (+7 against
-  MiniCPM5-2B guided, +3 to +11), but it then leaves fewer absent fields
-  out (70%, against 87%).
+  MiniCPM5-2B guided, +3 to +11, every reply schema-valid, a median 7.4 s
+  a request), but it then leaves fewer absent fields out (70%, against
+  87%).
 - Thinking on, it is ahead on fixed-vocabulary tags (90 F1, +14, +8 to
   +21) and free-form tags (66% recall, +33, +26 to +39), level on titles,
   extraction (93%, +4, −0 to +10) and instructions (95% pass all checks,
@@ -624,8 +629,9 @@ PyTorch stack (the open-model control table in [Results](#results)):
 
 At 13–14 tokens/s on PyTorch, half MiniCPM5-2B's rate on the same stack
 (each token runs its 22 layers twice), both thinking rows take a median
-21–38 s a request; with thinking uncapped, about a tenth of extraction requests
-take over 2 minutes.
+21–38 s a request. With thinking uncapped, about a tenth of extraction
+requests take over 2 minutes (9 of 80, and 12 of 80 guided: the guided
+row saw no sleep and thinks identically, so the tail is the model's).
 
 **Latency.** Foundation Models starts a plain-text reply in 0.5–0.7 s and
 returns guided JSON whole in 1.0 s (tags) to 1.7 s (extraction). On the GPU
@@ -659,8 +665,10 @@ to: the case for one is extraction, where all but the floor beat it.
   tagging with this prompt. It is 2B parameters (about 5 GB at bf16), so on
   the Neural Engine it needs #173's int8 or chunked path, which is
   unmeasured at this size.
-- **K2-Horizon-0.9B at high effort is the most accurate model here**, for
-  background work that can wait 4–8 s, but its custom architecture is
+- **K2-Horizon-0.9B at high effort is among the most accurate models
+  here, and the quickest of them**, for background work that can wait
+  4–8 s (LFM3-1.7B and Nanbeige4.3-3B with their thinking match it at
+  10–40 s), but its custom architecture is
   PyTorch-only and its thinking multiplies decode time; it is not the first
   model to convert.
 - **MiniCPM5-1B, #173's spike model, is not good enough alone**: fine at
@@ -687,24 +695,32 @@ to: the case for one is extraction, where all but the floor beat it.
   parameters, about MiniCPM5-2B's size, it would take MiniCPM5-2B's place
   in the Neural Engine's weight budget without matching it.
 - **Nanbeige4.3-3B is not worth converting for the Neural Engine.** With
-  its thinking on, capped or not, it is among the most accurate open rows
-  on tags and extraction (see [Findings](#findings)), but only with that
-  thinking, at 20–40 s a request on the GPU. And it doesn't fit: its
-  layers and output head are 3.66B weights, 3.4 GiB as 8-bit palettes,
-  over the Neural Engine's knee of about 2.8 GiB of active programs
-  ([open-llm.md](design/open-llm.md#memory-budget)), against MiniCPM5-2B's 2.1 GiB. 6-bit
-  palettes (2.6 GiB) would fit, but they grade D under
-  [D54](DECISIONS.md#d54--chat-models-are-graded-by-kl-divergence-and-a-task-check)
-  on the causal-LM converter's evaluation set, simulated in PyTorch against
-  fp32: rounded to the nearest k-means palette entry, prose KL mean 0.18
-  and p99 3.9 with 90% top-1 agreement, about 9 times grade C's mean limit,
-  where 8-bit palettes grade C (KL mean 0.011, p99 0.20) and bf16 itself
-  grades C (KL mean 0.005). A rotated basis didn't help at 6 bits. Its
-  layers also run twice a token, so each token reads about twice
-  MiniCPM5-2B's weights, and its KV cache is 4 times as large. The
+  thinking off it already extracts better than MiniCPM5-2B (guided, +7
+  points with every reply valid, at a median 7.4 s on the GPU), but it
+  keeps to the prompt's formats only with its thinking on, at 20–40 s a
+  request (see [Findings](#findings)). Even for extraction alone it
+  doesn't fit the Neural Engine: its layers and output head are 3.66B
+  weights, 3.4 GiB as 8-bit palettes, over the knee of about 2.8 GiB of
+  active programs ([open-llm.md](design/open-llm.md#memory-budget)),
+  against MiniCPM5-2B's 2.1 GiB. 6-bit palettes (2.6 GiB) would fit, but
+  they grade D in a PyTorch simulation against fp32 on the causal-LM
+  converter's evaluation set, scored with
+  [D54](DECISIONS.md#d54--chat-models-are-graded-by-kl-divergence-and-a-task-check)'s
+  bands as set for MiniCPM5-2B: rounded to the nearest k-means palette
+  entry, prose KL mean 0.18 and p99 3.9 with 90% top-1 agreement, 17 times
+  the same model's 8-bit palettes (KL mean 0.011, grade C). The bands
+  weren't re-measured for this model, as
+  [CONVERTING.md](CONVERTING.md#causal-language-models) asks for another
+  model family, and
+  bf16 itself grading C against fp32 (KL mean 0.005) suggests they may not
+  fit it, but a gap that size makes D the likely verdict. A rotated basis
+  didn't help at 6 bits. The simulation was a standalone script, not the
+  converter's screen, and its data isn't committed. Its layers also run
+  twice a token, so each token reads 2.3 times MiniCPM5-2B's weights at
+  6 bits (3 times at 8), and its KV cache is 4 times as large. The
   converter would need two passes over the same programs with a KV state
-  for each and the final norm between them, and GPTQ calibration over both
-  passes. Its licence is Apache-2.0.
+  for each and the final norm between them, and GPTQ calibration over
+  both passes. Its licence is Apache-2.0.
 
 Foundation Models still does better at keeping to a format and an
 instruction (titles, length limits, reply language, answer-only replies),

@@ -42,6 +42,17 @@ def group_rss_mb(pgid: int) -> float:
     return sum(int(r) for g, r in rows if int(g) == pgid) / 1024
 
 
+def kill_group(pgid: int) -> None:
+    """SIGKILL a process group, if anything in it can still be signalled.
+    ESRCH: the group is gone. EPERM: macOS's answer when the group still
+    exists but holds only zombies, as when the row has exited and not been
+    reaped yet."""
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def main() -> int:
     timeout, log, *cmd = sys.argv[1:]
     timeout = float(timeout)
@@ -73,15 +84,12 @@ def main() -> int:
         elif time.time() - t0 > timeout:
             reason = f"timeout {timeout:.0f} s"
         if reason:
-            os.killpg(pgid, signal.SIGKILL)
+            kill_group(pgid)
             break
     p.wait()
     th.join(timeout=5)
     # Kill anything the row left behind in its group (a server it failed to stop).
-    try:
-        os.killpg(pgid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):  # nothing left (macOS answers EPERM for an emptied group)
-        pass
+    kill_group(pgid)
     summary = {"cmd": " ".join(os.path.basename(c) for c in cmd[:3]), "exit": p.returncode, "killed": reason,
                "wall_s": round(time.time() - t0, 1), "peak_group_rss_MB": round(peak_rss),
                "min_free_pct": min_free, "max_swap_GB": round(max_swap, 2)}
