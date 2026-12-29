@@ -436,8 +436,13 @@ fn onnx_worker(
     threads: Option<usize>,
 ) -> Result<(), String> {
     use sidekick_core::EmbedLimits;
-    use sidekick_embed::onnx::{default_intra_op_threads, OnnxEmbedder};
+    use sidekick_embed::onnx::{default_intra_op_threads, load_runtime, OnnxEmbedder, RuntimeSource};
     let e = |e: sidekick_core::Error| e.to_string();
+    // The floors are the pinned version's, so another one is graded only
+    // when it is asked for.
+    if load_runtime(None)?.source == RuntimeSource::Homebrew {
+        return Err("found only Homebrew's ONNX Runtime; name the one to grade in ORT_DYLIB_PATH".into());
+    }
     let t0 = Instant::now();
     let emb = OnnxEmbedder::load(model, threads.unwrap_or_else(default_intra_op_threads)).map_err(e)?;
     let load_ms = t0.elapsed().as_secs_f64() * 1e3;

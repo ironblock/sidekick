@@ -11,8 +11,9 @@
 //! first time the process calls [`load_runtime`]: the daemon does that at
 //! startup when its models directory has an `onnx` model, and never
 //! otherwise. It comes from the configured path, else `ORT_DYLIB_PATH`,
-//! else beside the executable. A build without the `onnx` feature has no
-//! runtime, and the daemon skips every `onnx` manifest with the reason.
+//! else beside the executable, else Homebrew's `onnxruntime`. A build
+//! without the `onnx` feature has no runtime, and the daemon skips every
+//! `onnx` manifest with the reason.
 
 pub use sidekick_onnx::{
     default_intra_op_threads, default_threads, detected_cores, disable_telemetry_env, load_runtime, runtime_state,

@@ -2759,7 +2759,8 @@ separate slim build.
   is no search of Homebrew, `/usr/local/lib` or the system library path:
   naming the file is the opt-in to an existing install. `onnx_runtime` is
   the way to use one under launchd, which doesn't pass a shell's
-  environment.
+  environment. (Homebrew's `onnxruntime` is now looked for last: see the
+  December 2026 amendment on it below.)
 - The ONNX Runtime version is pinned per target: 1.28.3, and 1.23.2 on
   Intel macOS (`x86_64-apple-darwin`). The Intel archive declares macOS
   13.4, ONNX Runtime 1.23.2's own minimum, and is built and tested on
@@ -2979,32 +2980,33 @@ and the library against pinned sha256s; its header records the upstream
 archives they came from. CI, source builds and later release archives get
 the runtime 0.17.0 ships, byte for byte, so no model's numbers move. That
 made the v0.17.0 release a dependency of every later build, until the
-December 2026 amendment below gave each library a source of its own; its
-archives remain the last fallback for 1.28.3.
+December 2026 amendment below; its archives remain the fallback for
+1.28.3.
 
-**Amendment (December 2026): NuGet for Intel macOS, a mirror release for
-1.28.3, and no runtime past 1.28 from NuGet.** `tools/fetch_onnxruntime.sh`
-takes each pinned library from a source of its own and uses nothing that
-doesn't match its pinned sha256; how it checks downloads and an install
-already in place, and what it does on a mismatch, is in its header (#232).
-The libraries are unchanged, so builds are byte-identical to 0.17.x.
-- **Intel macOS (1.23.2) comes from NuGet.** Microsoft's
-  `Microsoft.ML.OnnxRuntime` 1.23.2 package on nuget.org, where a published
-  version can't change, carries an `osx-x64` library byte-identical to the
-  one pinned above (`8c9c78de…4c054`), with Microsoft's Developer ID
-  signature. Its `LICENSE` and `ThirdPartyNotices.txt` are the package's,
-  whose text differs from the archive's.
-- **Apple silicon and Linux stay on 1.28.3**, which NuGet doesn't carry.
-  Their source is sidekick's mirror release, `onnxruntime-mirror-1`:
-  Microsoft's `onnxruntime-osx-arm64-1.28.3.tgz` itself (sha256
-  `c436bd9f…0a1d32`), and for Linux, whose archives sidekick kept no copy
-  of, the library, `LICENSE` and `ThirdPartyNotices.txt` as v0.17.0's
-  archives carry them, unmodified. The same release holds NuGet's 1.23.2
-  package as Intel's fallback. It is published as an immutable release, so
-  its assets can't be replaced; `tools/make_onnxruntime_mirror.sh` builds
-  them from nuget.org, Microsoft's archive and v0.17.0's archives, checked
-  against the script's pins, and has the publishing steps. If the mirror
-  fails, 1.28.3 comes from v0.17.0's archives, as before.
+**Amendment (December 2026): Microsoft's archives again, fallbacks that
+already exist, and no runtime past 1.28.** `tools/fetch_onnxruntime.sh`
+takes each pinned library from Microsoft's release archive again, and uses
+nothing that doesn't match its pinned sha256. Its header lists the sources
+it falls back to, in order, and how it checks downloads and an install
+already in place (#232). The libraries are unchanged, byte for byte, from
+0.17.x's.
+- **Microsoft's archives are reachable again.**
+  `github.com/microsoft/onnxruntime` returned 404 from 2026-11-17 (#223)
+  and answered again when checked on 2026-12-28. Its four pinned archives
+  (1.28.3 for `osx-arm64`, `linux-x64` and `linux-aarch64`, 1.23.2 for
+  `osx-x86_64`) matched the sha256s pinned before the outage.
+- **The fallbacks are sources that already exist**, listed in order in
+  the fetch script's header: a published NuGet version can't change, and
+  sidekick's v0.17.0 archives carry the libraries unmodified. NuGet has
+  1.23.2 but not 1.28.3. Its package's `osx-x64` library is byte-identical
+  to the Intel archive's (`8c9c78de…4c054`), with Microsoft's Developer ID
+  signature, but its `LICENSE` and `ThirdPartyNotices.txt` carry other
+  text than the archive's. The script pins both pairs, and an Intel
+  install carries one of them whole, so an Intel build fetched through
+  NuGet ships NuGet's notices.
+- **sidekick runs no mirror.** #238 prepared a release of sidekick's own
+  holding copies of Microsoft's archives and package. It was never
+  published, and the fetch no longer refers to one.
 - **Why not a later runtime from NuGet.** NuGet's builds from 1.29.0 on
   (1.29.0, 1.30.0, 1.31.1 and 1.32.0 were checked) carry Microsoft's 1DS
   telemetry client in their macOS and Linux libraries, which posts to
@@ -3026,9 +3028,55 @@ The libraries are unchanged, so builds are byte-identical to 0.17.x.
   already set, before it starts any thread. Whether either keeps a 1.29 or
   later build from recording or sending anything hasn't been verified, so
   pointing sidekick at one isn't recommended.
-- A new set of pins gets a new mirror tag, and the old release stays for
-  the builds that name it. The pins are in the fetch script's
-  per-platform `case` block, and where each came from is in its header.
+- The pins are in the fetch script's per-platform `case` block, and where
+  each came from is in its header.
+
+**Amendment (December 2026): Homebrew's `onnxruntime`, looked for last.**
+A source build has no runtime beside it, and naming one was a step every
+such reader had to find. When neither `onnx_runtime`, `ORT_DYLIB_PATH` nor
+the executable's directory gives a library, sidekickd now looks for
+Homebrew's, and `/health` reports its source as `Homebrew`. Release
+archives still bundle the pinned runtime. Which copy is used, and the
+limits of Homebrew's, are in
+[CONFIG.md](CONFIG.md#where-onnx-runtime-is-loaded-from); the reasons:
+- **It can only fill a gap.** Installing the formula is the opt-in that
+  naming the file was, and whatever is named or bundled comes first. If
+  that library fails to load, nothing after it is tried: a daemon that
+  quietly ran on another runtime would hide the mistake. The copy beside
+  the executable is also looked for beside the file a symlink to it points
+  at, since macOS reports the path the program was started by; without
+  that, a release run through a symlink would pass over its bundled copy.
+- **Two fixed paths, the formula's `opt` links under Homebrew's default
+  prefixes**, which stay the same across upgrades. The bottles are built
+  for those prefixes. sidekickd doesn't run `brew`, and doesn't read
+  `HOMEBREW_PREFIX`: a shell sets it and launchd doesn't, so the same
+  daemon would find different libraries in the two. An Intel Mac isn't
+  searched, and the error there doesn't suggest Homebrew, since the
+  formula has no Intel bottle. `/usr/local/lib` and the system library path
+  still aren't searched.
+- **Homebrew's 1.32.0 contains no telemetry client.** It is compiled from
+  source, and its bottles for Apple silicon and Linux have none of the
+  strings of the client that Microsoft's builds from 1.29 on carry. Runs
+  with an empty home directory left nothing in it.
+- **Its vectors match the pinned runtime's.** On an M1 Max, against
+  1.28.3, the fp32 builds of all-MiniLM-L6-v2, bge-small-en-v1.5,
+  gte-modernbert-base, F2LLM-v2-160M, EmbeddingGemma-300m and
+  Qwen3-Embedding-0.6B gave the same vectors on up to seven texts each
+  (up to about 460 tokens), or differed by at most 4e-7 in any component.
+  Speed is the same within the noise. The backend's tests pass on it,
+  except for the two assertions that the loaded version is the pinned one.
+  It hasn't been run on Linux, where its bottles need glibc 2.38.
+- **sidekick now asks ONNX Runtime for the CPU.** ort sets a session's
+  device policy to efficiency unless told otherwise, and 1.32.0 on a Mac
+  answers by giving part of a graph to its CoreML execution provider.
+  EmbeddingGemma-300m then failed on every input, and the other models took
+  1.8 to 2.8 times as long. That is why Microsoft's 1.32.0, above, used a
+  provider sidekick never registers. With the policy set to prefer the CPU,
+  neither happens, and 1.28.3's vectors are bit-identical to before.
+- **The release gate and the parity suite don't fall back to it.** Their
+  baselines and floors are the pinned runtime's, so an onnx-cpu run that
+  finds only Homebrew's fails and asks for the runtime by name
+  (`--onnx-runtime` or `ORT_DYLIB_PATH`).
 
 ## D41 — The nli format: NLI cross-encoders as zero-shot classifiers
 A natural-language-inference cross-encoder reads a (premise, hypothesis)
