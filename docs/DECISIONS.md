@@ -2756,7 +2756,8 @@ separate slim build.
   is no search of Homebrew, `/usr/local/lib` or the system library path:
   naming the file is the opt-in to an existing install. `onnx_runtime` is
   the way to use one under launchd, which doesn't pass a shell's
-  environment.
+  environment. (Homebrew's `onnxruntime` is now looked for last: see the
+  December 2026 amendment on it below.)
 - The ONNX Runtime version is pinned per target: 1.28.3, and 1.23.2 on
   Intel macOS (`x86_64-apple-darwin`). The Intel archive declares macOS
   13.4, ONNX Runtime 1.23.2's own minimum, and is built and tested on
@@ -3026,6 +3027,53 @@ already in place (#232). The libraries are unchanged, byte for byte, from
   pointing sidekick at one isn't recommended.
 - The pins are in the fetch script's per-platform `case` block, and where
   each came from is in its header.
+
+**Amendment (December 2026): Homebrew's `onnxruntime`, looked for last.**
+A source build has no runtime beside it, and naming one was a step every
+such reader had to find. When neither `onnx_runtime`, `ORT_DYLIB_PATH` nor
+the executable's directory gives a library, sidekickd now looks for
+Homebrew's, and `/health` reports its source as `Homebrew`. Release
+archives still bundle the pinned runtime. Which copy is used, and the
+limits of Homebrew's, are in
+[CONFIG.md](CONFIG.md#where-onnx-runtime-is-loaded-from); the reasons:
+- **It can only fill a gap.** Installing the formula is the opt-in that
+  naming the file was, and whatever is named or bundled comes first. If
+  that library fails to load, nothing after it is tried: a daemon that
+  quietly ran on another runtime would hide the mistake. The copy beside
+  the executable is also looked for beside the file a symlink to it points
+  at, since macOS reports the path the program was started by; without
+  that, a release run through a symlink would pass over its bundled copy.
+- **Two fixed paths, the formula's `opt` links under Homebrew's default
+  prefixes**, which stay the same across upgrades. The bottles are built
+  for those prefixes. sidekickd doesn't run `brew`, and doesn't read
+  `HOMEBREW_PREFIX`: a shell sets it and launchd doesn't, so the same
+  daemon would find different libraries in the two. An Intel Mac isn't
+  searched, and the error there doesn't suggest Homebrew, since the
+  formula has no Intel bottle. `/usr/local/lib` and the system library path
+  still aren't searched.
+- **Homebrew's 1.32.0 contains no telemetry client.** It is compiled from
+  source, and its bottles for Apple silicon and Linux have none of the
+  strings of the client that Microsoft's builds from 1.29 on carry. Runs
+  with an empty home directory left nothing in it.
+- **Its vectors match the pinned runtime's.** On an M1 Max, against
+  1.28.3, the fp32 builds of all-MiniLM-L6-v2, bge-small-en-v1.5,
+  gte-modernbert-base, F2LLM-v2-160M, EmbeddingGemma-300m and
+  Qwen3-Embedding-0.6B gave the same vectors on up to seven texts each
+  (up to about 460 tokens), or differed by at most 4e-7 in any component.
+  Speed is the same within the noise. The backend's tests pass on it,
+  except for the two assertions that the loaded version is the pinned one.
+  It hasn't been run on Linux, where its bottles need glibc 2.38.
+- **sidekick now asks ONNX Runtime for the CPU.** ort sets a session's
+  device policy to efficiency unless told otherwise, and 1.32.0 on a Mac
+  answers by giving part of a graph to its CoreML execution provider.
+  EmbeddingGemma-300m then failed on every input, and the other models took
+  1.8 to 2.8 times as long. That is why Microsoft's 1.32.0, above, used a
+  provider sidekick never registers. With the policy set to prefer the CPU,
+  neither happens, and 1.28.3's vectors are bit-identical to before.
+- **The release gate and the parity suite don't fall back to it.** Their
+  baselines and floors are the pinned runtime's, so an onnx-cpu run that
+  finds only Homebrew's fails and asks for the runtime by name
+  (`--onnx-runtime` or `ORT_DYLIB_PATH`).
 
 ## D41 — The nli format: NLI cross-encoders as zero-shot classifiers
 A natural-language-inference cross-encoder reads a (premise, hypothesis)

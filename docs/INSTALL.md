@@ -94,10 +94,14 @@ curl -s localhost:8790/health | jq
 ```
 
 On Linux, build with `--features onnx` only. A source build serving ONNX
-models needs the pinned ONNX Runtime: `tools/fetch_onnxruntime.sh <dir>`
-fetches and checks it and prints the library's path (its header says
-where the runtime comes from), and `onnx_runtime` in the config (or
-`ORT_DYLIB_PATH`) points at it.
+models needs ONNX Runtime, from either of:
+- `tools/fetch_onnxruntime.sh <dir>`, which fetches and checks the pinned
+  version and prints the library's path (its header says where the runtime
+  comes from). Point `onnx_runtime` in the config (or `ORT_DYLIB_PATH`) at
+  it.
+- `brew install onnxruntime`, on Apple silicon or Linux, which `sidekickd`
+  finds by itself. It is a newer version than the pinned one;
+  [CONFIG.md](CONFIG.md#where-onnx-runtime-is-loaded-from) has the details.
 
 Building the Foundation Models shim needs Xcode 26.4 or later, and Xcode
 27 for the macOS 27 features; [DEVELOPMENT.md](DEVELOPMENT.md) has the
@@ -154,9 +158,9 @@ file under `~/Library/Logs`, where Console finds it.
 Foundation Models requires a logged-in user session (it is Apple
 Intelligence), so a LaunchAgent — not a LaunchDaemon — is the right unit.
 To serve ONNX models, keep `libonnxruntime.dylib` beside the binary (copy
-both from the release archive) or set `onnx_runtime` in the config:
-launchd doesn't pass a shell's `ORT_DYLIB_PATH`. On Linux, run `sidekickd`
-under your service manager.
+both from the release archive), install Homebrew's, or set `onnx_runtime`
+in the config: launchd doesn't pass a shell's `ORT_DYLIB_PATH`. On Linux,
+run `sidekickd` under your service manager.
 
 ## Upgrading
 

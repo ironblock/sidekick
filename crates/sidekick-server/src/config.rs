@@ -84,8 +84,9 @@ pub struct Config {
     pub onnx_intra_op_threads: Option<usize>,
     /// The ONNX Runtime library to load (`libonnxruntime.dylib` or `.so`),
     /// when the daemon has an onnx model: before `ORT_DYLIB_PATH` and the
-    /// one beside sidekickd. For an existing install, and for a daemon
-    /// under launchd, which doesn't pass a shell's environment (D40).
+    /// one beside sidekickd, and before Homebrew's. For another install,
+    /// and for a daemon under launchd, which doesn't pass a shell's
+    /// environment (D40).
     pub onnx_runtime: Option<PathBuf>,
     /// The daemon's Neural Engine budget, in MiB: loading an open chat
     /// model past it logs a warning (D53). Nothing is refused or evicted;

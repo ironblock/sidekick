@@ -163,7 +163,8 @@ name its interpreter with `--python` or SIDEKICK_GATE_PYTHON:
                    here, and exit
 
 An onnx-cpu build needs ONNX Runtime: `--onnx-runtime <libonnxruntime>`,
-ORT_DYLIB_PATH, or the library beside the binary.
+ORT_DYLIB_PATH, or the library beside the binary. Homebrew's is refused: it
+isn't the version releases ship.
 
 For the MTEB slice, mteb reads the tasks' datasets, and each checkpoint's
 configuration at its pinned revision (for its prompts), through the
@@ -1234,6 +1235,9 @@ def run_one(args, binary: Path, home: Home, t: "Target") -> dict:
                                                  " (the build's manifest doesn't serve its published default)"))
             elif path == "onnx-cpu" and info.get("backend") != "onnx":
                 raise GateError(f"{model}: served by {info.get('backend')}, not onnx")
+            elif path == "onnx-cpu" and d.health["onnx"]["runtime"].get("source") == "Homebrew":
+                raise GateError(f"{model}: sidekickd found only Homebrew's ONNX Runtime, not the one releases ship; "
+                                "name that one with --onnx-runtime")
             print(f"[{t.label}] serving on {d.url}; running the {kind} sample", flush=True)
             if kind == "nli":
                 rec.update(run_nli(client, model, info, ref))
