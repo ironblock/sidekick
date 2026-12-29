@@ -279,3 +279,71 @@ revision = "28902cbfd9f4e0347d6c853aa1301f5d559b2fc0"
 chat_template_args = { current_date = "2026-11-18" }
 json = "guided"
 families = ["tags_vocab", "extraction"]
+
+# Nanbeige4.3-3B against the same MiniCPM5-2B controls. It is a looped
+# transformer (its 22 layers run twice per token, each pass with its own KV
+# cache) implemented only in its repository's own PyTorch code, so it runs on
+# serve_ref's torch backend (MPS, bf16). Its chat template opens a `<think>`
+# block by default; `enable_thinking: false` closes it empty in the generation
+# prompt. With no system message (the instruction prompts) the template
+# inserts its own, a one-line model identity, as shipped.
+[[row]]
+id = "nanbeige4.3-3b-nothink"
+label = "Nanbeige4.3-3B, thinking off"
+server = "serve_ref"
+backend = "torch"
+repo = "Nanbeige/Nanbeige4.3-3B"
+revision = "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12"
+chat_template_args = { enable_thinking = false }
+json = "prompt"
+
+[[row]]
+id = "nanbeige4.3-3b-nothink-guided"
+label = "Nanbeige4.3-3B, thinking off, guided JSON (llguidance)"
+server = "serve_ref"
+backend = "torch"
+constrained = true
+repo = "Nanbeige/Nanbeige4.3-3B"
+revision = "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12"
+chat_template_args = { enable_thinking = false }
+json = "guided"
+families = ["tags_vocab", "extraction"]
+
+# Thinking on (the template's default), with 4,096 tokens of headroom over
+# each family's limit, as for LFM3-1.7B.
+[[row]]
+id = "nanbeige4.3-3b-think"
+label = "Nanbeige4.3-3B, thinking on"
+server = "serve_ref"
+backend = "torch"
+repo = "Nanbeige/Nanbeige4.3-3B"
+revision = "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12"
+think_tags = ["<think>", "</think>"]
+extra_max_tokens = 4096
+json = "prompt"
+
+[[row]]
+id = "nanbeige4.3-3b-think-guided"
+label = "Nanbeige4.3-3B, thinking on, guided JSON (llguidance)"
+server = "serve_ref"
+backend = "torch"
+constrained = true
+repo = "Nanbeige/Nanbeige4.3-3B"
+revision = "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12"
+think_tags = ["<think>", "</think>"]
+extra_max_tokens = 4096
+json = "guided"
+families = ["tags_vocab", "extraction"]
+
+# Thinking on, capped at 512 tokens (budget forcing), as lfm3-1.7b-think-512.
+[[row]]
+id = "nanbeige4.3-3b-think-512"
+label = "Nanbeige4.3-3B, thinking capped at 512 tokens"
+server = "serve_ref"
+backend = "torch"
+repo = "Nanbeige/Nanbeige4.3-3B"
+revision = "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12"
+think_tags = ["<think>", "</think>"]
+reasoning_budget = 512
+extra_max_tokens = 520
+json = "prompt"
