@@ -4,14 +4,18 @@
     python tools/probe_ane_limits.py slice     # the last-axis slice overflow
 
 It uses public Core ML only, builds small random models in a temporary
-folder (about 0.6 GB for `weights`) and downloads nothing. Results from the
+folder (about 0.6 GB for `weights`) and downloads nothing. macOS also keeps
+each compiled ANE program in a system cache that can't be cleared by hand, so
+every `weights` run uses more than 1 GB of disk for good. Results from the
 machines measured so far are in docs/HARDWARE.md.
 
 weights  A chain of eight 4096x4096 projections over one position, so the
          time goes into reading weights. The same weights are stored as fp16,
          per-channel int8, and 8-bit and 4-bit palettes. A format the ANE
          reads compressed runs faster than fp16. One that is expanded to
-         fp16 in memory first runs at fp16's speed.
+         fp16 in memory first runs at fp16's speed. "stored GB/s" is the
+         file size over the time, so only a format read as stored gives a
+         true reading rate.
 
 slice    Constant tensors through identity convolutions around one slice. On
          an affected chip, slicing the last axis from a nonzero offset turns
@@ -44,7 +48,8 @@ TARGET = ct.target.macOS15
 
 def save(program, path):
     ct.convert(program, convert_to="mlprogram", compute_units=UNITS,
-               compute_precision=ct.precision.FLOAT16, minimum_deployment_target=TARGET).save(path)
+               compute_precision=ct.precision.FLOAT16, minimum_deployment_target=TARGET,
+               skip_model_load=True).save(path)
     return path
 
 
@@ -106,10 +111,10 @@ def weights(folder, width=4096, layers=8, rounds=6, calls=25):
                 if call >= 5:
                     times[name].append((time.perf_counter() - start) * 1e3)
     medians = {name: statistics.median(t) for name, t in times.items()}
-    print(f"{'format':10}{'MiB':>6}{'ms':>8}{'GB/s read':>11}{'vs fp16':>9}  planned on")
+    print(f"{'format':10}{'MiB':>6}{'ms':>8}{'stored GB/s':>13}{'vs fp16':>9}  planned on")
     for name, ms in medians.items():
         stored = size(paths[name])
-        print(f"{name:10}{stored / 2**20:6.0f}{ms:8.2f}{stored / 1e6 / ms:11.1f}"
+        print(f"{name:10}{stored / 2**20:6.0f}{ms:8.2f}{stored / 1e6 / ms:13.1f}"
               f"{medians['fp16'] / ms:8.2f}x  {placed[name]}")
 
 
