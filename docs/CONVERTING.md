@@ -949,6 +949,9 @@ refine two points there:
   `linear` op saturating at 2^15 (D25 amendment). Large activations below
   2^15 are not an ANE problem by themselves.
 
+[HARDWARE.md](HARDWARE.md) records what has been measured on each chip, here
+and by others.
+
 **Core ML and the ANE**
 - **The fused attention op ignores its mask on the ANE** when the mask is an
   input of the ANE procedure that runs it: a model input, a CPU op's output,
@@ -988,6 +991,12 @@ refine two points there:
 - **The ANE `linear` saturates above 2^15** (32,768 exact, 33,000 inf), and
   loses precision on small inputs (~3e-4 / rms). Its add, mul and layer_norm
   cover fp16's full range; fp16's own 65,504 isn't the limit that matters.
+- **On the ANE, slicing the last axis from a nonzero offset overflows** at
+  about 4,096: 4,094 comes through exact and 4,096 comes out as infinity
+  (M1 Max, macOS 27.0). Offset 0 and the other axes are fine. Slice a tensor
+  that can hold large activations, such as a residual stream, on another
+  axis. [HARDWARE.md](HARDWARE.md#slicing-the-last-axis) has the chips it's
+  known on, and `tools/probe_ane_limits.py slice` tests for it.
 - **The ANE's native `silu` and `gelu` are coarse** (D17, D20, D39), and in a
   SiLU MLP whose residual is small the silu can dominate a model's whole ANE
   error: agent-jev's went from D to B by replacing it (D39). Replace them

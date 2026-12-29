@@ -1823,6 +1823,9 @@ programs under it, losslessly and at under 2% on the GPU. Deciding at load
 from the machine's own compute plan, rather than from the constant, is
 tracked as #102.
 
+Measurements since then, including other people's on M4 and M5 machines, are
+in [HARDWARE.md](HARDWARE.md#program-size).
+
 ## D33 — Cap CPU-served models at 1,024 tokens
 On the CPU, Core ML's fp16 matmul is accurate at every contraction length,
 but past 1,024 it sums in a different order. Measured on an M1 Max with
