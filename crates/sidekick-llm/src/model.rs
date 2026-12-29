@@ -370,7 +370,7 @@ fn unavailable(id: &str, reason: &str) -> Error {
 
 fn log(id: &str, g: &Generated) {
     let decoded = g.completion_tokens.saturating_sub(1);
-    let rate = (decoded > 0 && !g.decode.is_zero()).then(|| decoded as f64 / g.decode.as_secs_f64());
+    let rate = (decoded > 0 && !g.decode.is_zero()).then_some(decoded as f64 / g.decode.as_secs_f64());
     let guided = g.guided.as_ref();
     let mask_mean_us = guided.and_then(|s| (s.masks > 0).then(|| s.mask_total.as_micros() as u64 / u64::from(s.masks)));
     tracing::info!(
