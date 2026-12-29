@@ -47,8 +47,8 @@ sidekick is MIT-licensed (see `LICENSE`). It includes, or is derived from, the f
 
 ## ONNX Runtime
 
-- **Source:** [microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)'s prebuilt libraries: release v1.28.3 (`osx-arm64`, `linux-x64` and `linux-aarch64`) in the `aarch64-apple-darwin`, `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` release archives, and release v1.23.2 (`osx-x86_64`, the last Intel macOS build Microsoft published) in the `x86_64-apple-darwin` release archive, from its `onnxruntime-<platform>-<version>.tgz` archives, or for 1.23.2 from the [Microsoft.ML.OnnxRuntime](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime) package on nuget.org when those can't be fetched
-- **License:** MIT License. The archive's or package's `LICENSE` and `ThirdPartyNotices.txt` ship in each release archive as `ONNXRUNTIME_LICENSE` and `ONNXRUNTIME_THIRD_PARTY_NOTICES.txt`.
+- **Source:** [microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)'s prebuilt libraries: release v1.28.3 in the `aarch64-apple-darwin`, `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` release archives, and release v1.23.2 (the last Intel macOS build Microsoft published) in the `x86_64-apple-darwin` release archive
+- **License:** MIT License. Each release archive carries the `LICENSE` and `ThirdPartyNotices.txt` Microsoft published with its library as `ONNXRUNTIME_LICENSE` and `ONNXRUNTIME_THIRD_PARTY_NOTICES.txt`.
 - **What sidekick uses:** release archives include the unmodified shared library (`libonnxruntime.dylib` or `.so`) beside `sidekickd`, which loads it at startup only when an `onnx` embedding model is installed, to serve those models (D40). `tools/fetch_onnxruntime.sh` fetches it, with its licence and notices, and checks them against pinned sha256s; its header says where each comes from. Nothing from ONNX Runtime is compiled into sidekick.
 
 ## fast-decisions

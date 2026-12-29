@@ -2984,22 +2984,22 @@ already exist, and no runtime past 1.28.** `tools/fetch_onnxruntime.sh`
 takes each pinned library from Microsoft's release archive again, and uses
 nothing that doesn't match its pinned sha256. Its header lists the sources
 it falls back to, in order, and how it checks downloads and an install
-already in place (#232). The libraries are unchanged, so builds are
-byte-identical to 0.17.x.
+already in place (#232). The libraries are unchanged, byte for byte, from
+0.17.x's.
 - **Microsoft's archives are reachable again.**
   `github.com/microsoft/onnxruntime` returned 404 from 2026-11-17 (#223)
   and answered again when checked on 2026-12-28. Its four pinned archives
   (1.28.3 for `osx-arm64`, `linux-x64` and `linux-aarch64`, 1.23.2 for
   `osx-x86_64`) matched the sha256s pinned before the outage.
-- **The fallbacks are sources that already exist.** Intel macOS falls back
-  to Microsoft's `Microsoft.ML.OnnxRuntime` 1.23.2 package on nuget.org,
-  where a published version can't change. It carries an `osx-x64` library
-  byte-identical to the archive's (`8c9c78de…4c054`), with Microsoft's
-  Developer ID signature, but its `LICENSE` and `ThirdPartyNotices.txt`
-  carry other text than the archive's. The script pins both pairs, and an
-  Intel install carries one of them whole. NuGet doesn't carry 1.28.3, so
-  Apple silicon and Linux fall back to sidekick's v0.17.0 archives, as
-  during the outage.
+- **The fallbacks are sources that already exist**, listed in order in
+  the fetch script's header: a published NuGet version can't change, and
+  sidekick's v0.17.0 archives carry the libraries unmodified. NuGet has
+  1.23.2 but not 1.28.3. Its package's `osx-x64` library is byte-identical
+  to the Intel archive's (`8c9c78de…4c054`), with Microsoft's Developer ID
+  signature, but its `LICENSE` and `ThirdPartyNotices.txt` carry other
+  text than the archive's. The script pins both pairs, and an Intel
+  install carries one of them whole, so an Intel build fetched through
+  NuGet ships NuGet's notices.
 - **sidekick runs no mirror.** #238 prepared a release of sidekick's own
   holding copies of Microsoft's archives and package. It was never
   published, and the fetch no longer refers to one.

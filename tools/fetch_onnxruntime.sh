@@ -110,16 +110,17 @@ else
     exit 1
 fi
 
-# Whether file $1 has sha256 $2; if $3 is set, print why it hasn't.
+# Whether file $1 has sha256 $2; if $3 is set, print why it hasn't, naming
+# $3 (the file, or the URL it came from).
 matches() {
     if [ ! -f "$1" ]; then
-        [ -z "${3:-}" ] || echo "$1: missing" >&2
+        [ -z "${3:-}" ] || echo "$3: missing" >&2
         return 1
     elif ! got=$(sha256 "$1"); then
-        [ -z "${3:-}" ] || echo "$1: can't be read" >&2
+        [ -z "${3:-}" ] || echo "$3: can't be read" >&2
         return 1
     elif [ "$got" != "$2" ]; then
-        [ -z "${3:-}" ] || echo "$1: sha256 $got, expected $2" >&2
+        [ -z "${3:-}" ] || echo "$3: sha256 $got, expected $2" >&2
         return 1
     fi
 }
@@ -130,17 +131,18 @@ matches() {
 # both of them, pass too.
 mismatches() {
     bad=0
-    matches "$1/lib/$lib" "$lib_sha" say || bad=1
+    matches "$1/lib/$lib" "$lib_sha" "$1/lib/$lib" || bad=1
     if [ -n "$nuget_lic_sha" ] && matches "$1/LICENSE" "$nuget_lic_sha" &&
         matches "$1/ThirdPartyNotices.txt" "$nuget_tpn_sha"; then
         return $bad
     fi
-    matches "$1/LICENSE" "$lic_sha" say || bad=1
-    matches "$1/ThirdPartyNotices.txt" "$tpn_sha" say || bad=1
-    if [ "$bad" = 1 ] && [ -n "$nuget_lic_sha" ]; then
+    notices=0
+    matches "$1/LICENSE" "$lic_sha" "$1/LICENSE" || notices=1
+    matches "$1/ThirdPartyNotices.txt" "$tpn_sha" "$1/ThirdPartyNotices.txt" || notices=1
+    if [ "$notices" = 1 ] && [ -n "$nuget_lic_sha" ]; then
         echo "(or NuGet's pair: LICENSE $nuget_lic_sha, ThirdPartyNotices.txt $nuget_tpn_sha)" >&2
     fi
-    return $bad
+    [ "$bad" = 0 ] && [ "$notices" = 0 ]
 }
 
 # Download $1 to $2 only if its sha256 is $3; a file already at $2 is kept
@@ -149,15 +151,17 @@ fetch_verified() {
     if matches "$2" "$3"; then
         return 0
     fi
-    rm -f "$2" "$2.part"
+    part=$2.part
+    rm -f "$2" "$part"
     # --globoff: a URL is fetched as written, [ ] and { } included.
-    if ! curl -fsSL --globoff --retry 3 -o "$2.part" "$1"; then
+    if ! curl -fsSL --globoff --retry 3 -o "$part" "$1"; then
         echo "can't download $1" >&2
-        rm -f "$2.part"
+        rm -f "$part"
         return 1
     fi
-    matches "$2.part" "$3" say || { rm -f "$2.part"; return 1; }
-    mv "$2.part" "$2"
+    matches "$part" "$3" "$1" || { rm -f "$part"; return 1; }
+    mv "$part" "$2"
+    part=
 }
 
 name=onnxruntime-$platform-$VERSION
@@ -202,11 +206,12 @@ if [ -d "$dest/$name" ]; then
 fi
 # Fetch and check beside, then replace any folder in place only with a copy
 # that passes, so a failed or interrupted run never leaves a folder that
-# looks finished, nor removes one it couldn't replace. The working folder
-# goes however the script exits. Two runs into the same <dest dir> at once
-# share it and can collide; run one at a time.
-tmp=$dest/.$name.tmp
-trap 'rm -rf "$tmp"' EXIT
+# looks finished, nor removes one it couldn't replace. The working folder,
+# and any download cut short, go however the script exits. Two runs into
+# the same <dest dir> at once share them and can collide; run one at a
+# time.
+tmp=$dest/.$name.tmp part=
+trap 'rm -rf "$tmp"; [ -z "$part" ] || rm -f "$part"' EXIT
 trap 'exit 1' HUP INT TERM
 fresh
 if ! from_microsoft; then
