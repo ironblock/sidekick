@@ -3,7 +3,7 @@
 
 use crate::runtime::load_runtime;
 use ort::ep;
-use ort::session::builder::GraphOptimizationLevel;
+use ort::session::builder::{AutoDevicePolicy, GraphOptimizationLevel};
 use ort::session::{RunOptions, Session};
 use ort::value::{DynValue, Tensor, TensorElementType};
 use sidekick_core::manifest::CoremlIoNames;
@@ -106,7 +106,12 @@ impl OnnxModel {
             .with_inter_threads(1)
             .map_err(|e| fail("inter-op threads", e.into()))?
             .with_optimization_level(GraphOptimizationLevel::Level3)
-            .map_err(|e| fail("optimization level", e.into()))?;
+            .map_err(|e| fail("optimization level", e.into()))?
+            // ort's default policy is efficiency. On a Mac, ONNX Runtime
+            // 1.32.0 answers that by running part of a graph on Core ML,
+            // which fails on EmbeddingGemma's (D40).
+            .with_auto_device(AutoDevicePolicy::PreferCPU)
+            .map_err(|e| fail("CPU device policy", e.into()))?;
         if !memory.cpu_arena {
             builder = builder
                 .with_execution_providers([ep::CPU::default().with_arena_allocator(false).build()])
