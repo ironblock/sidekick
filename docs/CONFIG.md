@@ -205,14 +205,40 @@ It takes the first of:
 1. `onnx_runtime` in the config file;
 2. `ORT_DYLIB_PATH` in the environment;
 3. `libonnxruntime.dylib` (macOS) or `libonnxruntime.so` (Linux) beside
-   `sidekickd`, as the release archives ship it.
+   `sidekickd`, as the release archives ship it;
+4. Homebrew's `onnxruntime`, where Homebrew has a build of it:
+   `/opt/homebrew/opt/onnxruntime/lib` on Apple silicon, and
+   `/home/linuxbrew/.linuxbrew/opt/onnxruntime/lib` on Linux (x86-64 and
+   arm64).
 
-It never searches system paths. If none is there, or the library doesn't
-load, the onnx models are skipped with the reason and everything else
-serves; `/health`'s `onnx.runtime` says which library loaded, or why none
-did. A runtime of another minor version than the one sidekick is tested
+The first that is there is the one used. A library named by 1 or 2 that is
+missing, or any that doesn't load, is an error: the daemon doesn't go on to
+the next. It searches no other system paths. Without a runtime, the onnx
+models are skipped with the reason and everything else serves; `/health`'s
+`onnx.runtime` says which library loaded and its `source` (`config`,
+`ORT_DYLIB_PATH`, `beside sidekickd` or `Homebrew`), or why none did.
+
+**Homebrew's copy** (`brew install onnxruntime`) needs no configuration,
+under launchd included.
+- The daemon looks only under Homebrew's default prefix and doesn't read
+  `HOMEBREW_PREFIX`. Name an install under another prefix with
+  `onnx_runtime`.
+- Its version moves with `brew upgrade`, and the daemon takes the new one
+  at its next start. 1.32.0 gives the same vectors as the version sidekick
+  is tested with, to within rounding (D40). To stay on the tested version,
+  use `tools/fetch_onnxruntime.sh` ([INSTALL.md](INSTALL.md#building-from-source)).
+- On Linux it needs a system with glibc 2.38 or later (Ubuntu 24.04, for
+  example), and hasn't been tested there.
+- On a Mac, `sidekickd` signed as the release archives and
+  `tools/sign_sidekickd.sh` sign it loads it. One you re-sign with the
+  hardened runtime doesn't, unless it has the
+  `com.apple.security.cs.disable-library-validation` entitlement: macOS
+  refuses a library from another signer.
+
+When a library doesn't load, the daemon's log has the system's reason. A runtime of another minor version than the one sidekick is tested
 with ([INSTALL.md](INSTALL.md#onnx-runtime)) loads with a warning. sidekick
 turns ONNX Runtime's telemetry off whichever runtime it loads, and sets
 `ORT_DISABLE_TELEMETRY`, but Microsoft's builds from 1.29 on carry a
 telemetry client that neither has been verified to silence; see D40's
-December 2026 amendment before pointing the daemon at one.
+December 2026 amendment before pointing the daemon at one. Homebrew's
+builds of 1.32.0 don't contain that client.

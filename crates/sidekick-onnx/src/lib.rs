@@ -4,9 +4,9 @@
 //!
 //! - [`load_runtime`]: find `libonnxruntime` and load it, once per
 //!   process: from the daemon config's `onnx_runtime`, else
-//!   `ORT_DYLIB_PATH`, else beside the executable. Nothing links at build
-//!   time; the daemon calls this at startup only when it has an `onnx`
-//!   model.
+//!   `ORT_DYLIB_PATH`, else beside the executable, else Homebrew's
+//!   `onnxruntime`. Nothing links at build time; the daemon calls this at
+//!   startup only when it has an `onnx` model.
 //! - [`OnnxModel`] (feature `runtime`): one graph in a session, fed the
 //!   integer types its inputs declare.
 //! - [`avx512`]: on an Intel Mac, turn on AVX-512 state for the thread
