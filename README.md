@@ -154,6 +154,7 @@ data. Some starting points:
 | Embed sidekick in an app, with or without the daemon | [docs/INTEGRATING.md](docs/INTEGRATING.md) |
 | Pick a model, and see how faithful it is | [docs/MODELS.md](docs/MODELS.md) |
 | Convert a model yourself | [docs/CONVERTING.md](docs/CONVERTING.md) |
+| See what's been measured on each Apple chip | [docs/HARDWARE.md](docs/HARDWARE.md) |
 | See why sidekick works the way it does | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | See what changed in a release | [docs/releases/](docs/releases/) |
 
