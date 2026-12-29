@@ -2976,32 +2976,33 @@ and the library against pinned sha256s; its header records the upstream
 archives they came from. CI, source builds and later release archives get
 the runtime 0.17.0 ships, byte for byte, so no model's numbers move. That
 made the v0.17.0 release a dependency of every later build, until the
-December 2026 amendment below gave each library a source of its own; its
-archives remain the last fallback for 1.28.3.
+December 2026 amendment below; its archives remain the fallback for
+1.28.3.
 
-**Amendment (December 2026): NuGet for Intel macOS, a mirror release for
-1.28.3, and no runtime past 1.28 from NuGet.** `tools/fetch_onnxruntime.sh`
-takes each pinned library from a source of its own and uses nothing that
-doesn't match its pinned sha256; how it checks downloads and an install
-already in place, and what it does on a mismatch, is in its header (#232).
-The libraries are unchanged, so builds are byte-identical to 0.17.x.
-- **Intel macOS (1.23.2) comes from NuGet.** Microsoft's
-  `Microsoft.ML.OnnxRuntime` 1.23.2 package on nuget.org, where a published
-  version can't change, carries an `osx-x64` library byte-identical to the
-  one pinned above (`8c9c78de…4c054`), with Microsoft's Developer ID
-  signature. Its `LICENSE` and `ThirdPartyNotices.txt` are the package's,
-  whose text differs from the archive's.
-- **Apple silicon and Linux stay on 1.28.3**, which NuGet doesn't carry.
-  Their source is sidekick's mirror release, `onnxruntime-mirror-1`:
-  Microsoft's `onnxruntime-osx-arm64-1.28.3.tgz` itself (sha256
-  `c436bd9f…0a1d32`), and for Linux, whose archives sidekick kept no copy
-  of, the library, `LICENSE` and `ThirdPartyNotices.txt` as v0.17.0's
-  archives carry them, unmodified. The same release holds NuGet's 1.23.2
-  package as Intel's fallback. It is published as an immutable release, so
-  its assets can't be replaced; `tools/make_onnxruntime_mirror.sh` builds
-  them from nuget.org, Microsoft's archive and v0.17.0's archives, checked
-  against the script's pins, and has the publishing steps. If the mirror
-  fails, 1.28.3 comes from v0.17.0's archives, as before.
+**Amendment (December 2026): Microsoft's archives again, fallbacks that
+already exist, and no runtime past 1.28.** `tools/fetch_onnxruntime.sh`
+takes each pinned library from Microsoft's release archive again, and uses
+nothing that doesn't match its pinned sha256. Its header lists the sources
+it falls back to, in order, and how it checks downloads and an install
+already in place (#232). The libraries are unchanged, so builds are
+byte-identical to 0.17.x.
+- **Microsoft's archives are reachable again.**
+  `github.com/microsoft/onnxruntime` returned 404 from 2026-11-17 (#223)
+  and answered again when checked on 2026-12-28. Its four pinned archives
+  (1.28.3 for `osx-arm64`, `linux-x64` and `linux-aarch64`, 1.23.2 for
+  `osx-x86_64`) matched the sha256s pinned before the outage.
+- **The fallbacks are sources that already exist.** Intel macOS falls back
+  to Microsoft's `Microsoft.ML.OnnxRuntime` 1.23.2 package on nuget.org,
+  where a published version can't change. It carries an `osx-x64` library
+  byte-identical to the archive's (`8c9c78de…4c054`), with Microsoft's
+  Developer ID signature, but its `LICENSE` and `ThirdPartyNotices.txt`
+  carry other text than the archive's. The script pins both pairs, and an
+  Intel install carries one of them whole. NuGet doesn't carry 1.28.3, so
+  Apple silicon and Linux fall back to sidekick's v0.17.0 archives, as
+  during the outage.
+- **sidekick runs no mirror.** #238 prepared a release of sidekick's own
+  holding copies of Microsoft's archives and package. It was never
+  published, and the fetch no longer refers to one.
 - **Why not a later runtime from NuGet.** NuGet's builds from 1.29.0 on
   (1.29.0, 1.30.0, 1.31.1 and 1.32.0 were checked) carry Microsoft's 1DS
   telemetry client in their macOS and Linux libraries, which posts to
@@ -3023,9 +3024,8 @@ The libraries are unchanged, so builds are byte-identical to 0.17.x.
   already set, before it starts any thread. Whether either keeps a 1.29 or
   later build from recording or sending anything hasn't been verified, so
   pointing sidekick at one isn't recommended.
-- A new set of pins gets a new mirror tag, and the old release stays for
-  the builds that name it. The pins are in the fetch script's
-  per-platform `case` block, and where each came from is in its header.
+- The pins are in the fetch script's per-platform `case` block, and where
+  each came from is in its header.
 
 ## D41 — The nli format: NLI cross-encoders as zero-shot classifiers
 A natural-language-inference cross-encoder reads a (premise, hypothesis)
