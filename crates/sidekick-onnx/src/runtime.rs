@@ -101,7 +101,9 @@ mod loader {
     /// Which library to load, and who named it: `configured`, else `env`
     /// (`ORT_DYLIB_PATH`), else the one beside `exe`, else the one in
     /// `homebrew`. A named path is taken as it is, for loading it to say
-    /// what is wrong with it; the other two only if the file is there.
+    /// what is wrong with it. So is whatever is beside `exe` under the
+    /// library's name, a dangling link included. Homebrew's is taken only
+    /// if the file is there.
     fn find(
         configured: Option<&Path>,
         env: Option<OsString>,
@@ -121,7 +123,8 @@ mod loader {
         let real = exe.canonicalize().ok();
         for exe in std::iter::once(&exe).chain(&real) {
             let beside = exe.with_file_name(LIBRARY);
-            if beside.is_file() {
+            // Not `is_file`, which would take a dangling link for no copy.
+            if beside.symlink_metadata().is_ok() {
                 return Ok((beside, RuntimeSource::BesideExecutable));
             }
         }
@@ -143,11 +146,21 @@ mod loader {
         ))
     }
 
-    /// Find the library ([`find`]) and load it: what loaded, or why nothing
-    /// did.
+    /// [`load_from`] with this process's environment and executable, and
+    /// this platform's Homebrew.
     pub(super) fn load(configured: Option<&Path>) -> Result<RuntimeInfo, String> {
-        let env = std::env::var_os("ORT_DYLIB_PATH");
-        let (library, source) = find(configured, env, std::env::current_exe(), HOMEBREW.map(Path::new))?;
+        load_from(configured, std::env::var_os("ORT_DYLIB_PATH"), std::env::current_exe(), HOMEBREW.map(Path::new))
+    }
+
+    /// Find the library ([`find`]) and load it: what loaded, or why nothing
+    /// did. If the one found doesn't load, no other is tried.
+    fn load_from(
+        configured: Option<&Path>,
+        env: Option<OsString>,
+        exe: std::io::Result<PathBuf>,
+        homebrew: Option<&Path>,
+    ) -> Result<RuntimeInfo, String> {
+        let (library, source) = find(configured, env, exe, homebrew)?;
         // Before ONNX Runtime first reads XCR0 on this thread.
         crate::avx512::enable_on_this_thread();
         let version = library_version(&library)?;
@@ -212,7 +225,7 @@ mod loader {
         use super::*;
 
         /// Directories standing in for the executable's and Homebrew's.
-        /// Nothing here is loaded, so the libraries are empty files.
+        /// Their libraries are empty files, which don't load.
         struct Dirs(PathBuf);
 
         impl Dirs {
@@ -285,6 +298,59 @@ mod loader {
             let (library, source) = find(None, None, Ok(link), Some(&dirs.0.join("brew"))).unwrap();
             assert_eq!(source, RuntimeSource::BesideExecutable);
             assert_eq!(library, dirs.exe().canonicalize().unwrap().with_file_name(LIBRARY));
+        }
+
+        /// A link beside the executable whose target is gone is still the
+        /// bundled copy, so loading it reports the problem.
+        #[cfg(unix)]
+        #[test]
+        fn a_dangling_link_beside_the_executable_comes_before_homebrews() {
+            let dirs = Dirs::new("dangling");
+            dirs.add("brew");
+            let beside = dirs.0.join("bin").join(LIBRARY);
+            std::os::unix::fs::symlink(dirs.0.join("gone"), &beside).unwrap();
+            assert_eq!(dirs.find(None, None), Ok((beside.clone(), RuntimeSource::BesideExecutable)));
+            // Beside the real executable too, when a link to it is run.
+            std::fs::write(dirs.exe(), "").unwrap();
+            let link = dirs.0.join("sidekickd");
+            std::os::unix::fs::symlink(dirs.exe(), &link).unwrap();
+            let homebrew = dirs.0.join("brew");
+            let (_, source) = find(None, None, Ok(link.clone()), Some(&homebrew)).unwrap();
+            assert_eq!(source, RuntimeSource::BesideExecutable);
+            let error = load_from(None, None, Ok(link), Some(&homebrew)).unwrap_err();
+            assert!(error.contains("can't load ONNX Runtime from") && !error.contains("brew"), "{error}");
+        }
+
+        /// A library that is found and doesn't load is the error, though
+        /// Homebrew's would load. With ORT_DYLIB_PATH set, as in CI,
+        /// Homebrew's is a real ONNX Runtime, so a retry would succeed;
+        /// without it, only a retry that reports its own error is caught.
+        #[cfg(unix)]
+        #[test]
+        fn a_library_that_does_not_load_is_not_replaced_by_homebrews() {
+            let dirs = Dirs::new("no-retry");
+            let homebrew = dirs.0.join("brew");
+            if let Some(real) = std::env::var_os("ORT_DYLIB_PATH") {
+                let library = homebrew.join(LIBRARY);
+                std::os::unix::fs::symlink(Path::new(&real).canonicalize().unwrap(), &library).unwrap();
+                library_version(&library).expect("Homebrew's stand-in loads");
+            } else {
+                let required = std::env::var("SIDEKICK_REQUIRE_ONNX").as_deref() == Ok("1");
+                assert!(!required, "SIDEKICK_REQUIRE_ONNX=1 but ORT_DYLIB_PATH isn't set");
+                dirs.add("brew");
+            }
+            let junk = dirs.0.join("junk");
+            std::fs::write(&junk, "junk").unwrap();
+            let refused = |configured: Option<&Path>, env: Option<&Path>, chosen: &Path| {
+                let env = env.map(|p| p.as_os_str().to_owned());
+                let error = load_from(configured, env, Ok(dirs.exe()), Some(&homebrew)).unwrap_err();
+                assert!(error.contains(&format!("can't load ONNX Runtime from {}", chosen.display())), "{error}");
+            };
+            refused(Some(&junk), None, &junk);
+            refused(None, Some(&junk), &junk);
+            let beside = dirs.add("bin");
+            std::fs::write(&beside, "junk").unwrap();
+            refused(None, None, &beside);
         }
 
         #[test]

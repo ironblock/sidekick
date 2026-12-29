@@ -159,8 +159,8 @@ Foundation Models requires a logged-in user session (it is Apple
 Intelligence), so a LaunchAgent — not a LaunchDaemon — is the right unit.
 To serve ONNX models, keep `libonnxruntime.dylib` beside the binary (copy
 both from the release archive), install Homebrew's, or set `onnx_runtime`
-in the config: launchd doesn't pass a shell's `ORT_DYLIB_PATH`. On Linux, run `sidekickd`
-under your service manager.
+in the config: launchd doesn't pass a shell's `ORT_DYLIB_PATH`. On Linux,
+run `sidekickd` under your service manager.
 
 ## Upgrading
 

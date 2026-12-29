@@ -234,11 +234,17 @@ under launchd included.
   hardened runtime doesn't, unless it has the
   `com.apple.security.cs.disable-library-validation` entitlement: macOS
   refuses a library from another signer.
+- Homebrew's folder is writable by the account that installed it, so that
+  account decides what code the daemon loads. A daemon running as another
+  user (root, for example) should set `onnx_runtime` or keep the bundled
+  copy beside `sidekickd`.
 
-When a library doesn't load, the daemon's log has the system's reason. A runtime of another minor version than the one sidekick is tested
-with ([INSTALL.md](INSTALL.md#onnx-runtime)) loads with a warning. sidekick
-turns ONNX Runtime's telemetry off whichever runtime it loads, and sets
+When a library doesn't load, the daemon's log has the system's reason. A
+runtime of another minor version than the one sidekick is tested with
+([INSTALL.md](INSTALL.md#onnx-runtime)) loads with a warning. sidekick turns
+ONNX Runtime's telemetry off whichever runtime it loads, and sets
 `ORT_DISABLE_TELEMETRY`, but Microsoft's builds from 1.29 on carry a
-telemetry client that neither has been verified to silence; see D40's
-December 2026 amendment before pointing the daemon at one. Homebrew's
+telemetry client that neither has been verified to silence. Before pointing
+the daemon at one, see "Why not a later runtime from NuGet" in D40's
+December 2026 amendment on where the pinned runtime comes from. Homebrew's
 builds of 1.32.0 don't contain that client.
